@@ -1,0 +1,54 @@
+{
+  "table_coverage": [
+    {
+      "table_name": "application_train",
+      "total_rows": 307511,
+      "distinct_sk_id_curr": 307511,
+      "matched_applicants": 307511,
+      "applicant_coverage_pct": 100.0
+    },
+    {
+      "table_name": "bureau",
+      "total_rows": 1716428,
+      "distinct_sk_id_curr": 305811,
+      "matched_applicants": 263491,
+      "applicant_coverage_pct": 85.69
+    },
+    {
+      "table_name": "credit_card_balance",
+      "total_rows": 3840312,
+      "distinct_sk_id_curr": 103558,
+      "matched_applicants": 86905,
+      "applicant_coverage_pct": 28.26
+    },
+    {
+      "table_name": "installments_payments",
+      "total_rows": 13605401,
+      "distinct_sk_id_curr": 339587,
+      "matched_applicants": 291643,
+      "applicant_coverage_pct": 94.84
+    }
+  ],
+  "data_anomalies": {
+    "target_bad_rate_pct": 8.0729,
+    "days_employed_sentinel_count": 55374.0,
+    "ext_source_1_null_pct": 56.38,
+    "ext_source_2_null_pct": 0.21,
+    "ext_source_3_null_pct": 19.83,
+    "bureau_non_negative_days_count": 25.0,
+    "bureau_negative_debt_count": 8418.0,
+    "cards_future_months_count": 0.0,
+    "cards_zero_or_neg_limit_count": 753823.0,
+    "inst_non_negative_due_days_count": 0.0,
+    "inst_null_entry_payment_count": 2905.0
+  },
+  "warehouse_integrity": {
+    "raw_app_rows": 307511.0,
+    "master_rows": 307511.0,
+    "master_distinct_customers": 307511.0,
+    "raw_total_credit": 184207084195.5,
+    "master_total_credit": 184207084195.5,
+    "master_bad_rate_pct": 8.0729,
+    "thin_file_pct": 8.42
+  }
+}

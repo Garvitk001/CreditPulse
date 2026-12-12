@@ -1,0 +1,19 @@
+# Raw and intermediate data (too large for GitHub)
+data/raw/
+data/processed/
+
+# Secrets & Kaggle credentials
+.env
+kaggle.json
+*.key
+
+# Python & IDE artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db

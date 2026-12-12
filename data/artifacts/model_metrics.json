@@ -1,0 +1,89 @@
+{
+  "splits": {
+    "train": 215257,
+    "cal_val": 46127,
+    "test": 46127
+  },
+  "challenger_woe_logreg": {
+    "n_features": 42,
+    "dropped_collinear": [
+      {
+        "dropped_feature": "ext_source_min",
+        "kept_higher_iv_feature": "ext_source_mean",
+        "abs_corr": 0.8652
+      },
+      {
+        "dropped_feature": "cc_latest_util",
+        "kept_higher_iv_feature": "cc_util_last_3m_max",
+        "abs_corr": 0.9017
+      },
+      {
+        "dropped_feature": "cc_util_last_2m_avg",
+        "kept_higher_iv_feature": "cc_util_last_3m_max",
+        "abs_corr": 0.9337
+      },
+      {
+        "dropped_feature": "cc_util_prior_4m_avg",
+        "kept_higher_iv_feature": "cc_util_12m_avg",
+        "abs_corr": 0.9252
+      }
+    ],
+    "uncalibrated_test": {
+      "roc_auc": 0.7596,
+      "gini": 0.5192,
+      "ks_stat": 0.3935,
+      "brier_score": 0.1985,
+      "mean_pred_pd_pct": 41.49,
+      "actual_bad_rate_pct": 8.073
+    },
+    "calibrated_test": {
+      "roc_auc": 0.7596,
+      "gini": 0.5192,
+      "ks_stat": 0.3935,
+      "brier_score": 0.068,
+      "mean_pred_pd_pct": 8.009,
+      "actual_bad_rate_pct": 8.073
+    }
+  },
+  "champion_lightgbm": {
+    "n_features": 78,
+    "best_iteration": 707,
+    "excluded_protected": [
+      "CODE_GENDER",
+      "NAME_FAMILY_STATUS",
+      "SK_ID_CURR",
+      "TARGET"
+    ],
+    "uncalibrated_test": {
+      "roc_auc": 0.7802,
+      "gini": 0.5604,
+      "ks_stat": 0.4335,
+      "brier_score": 0.06632,
+      "mean_pred_pd_pct": 8.022,
+      "actual_bad_rate_pct": 8.073
+    },
+    "calibrated_test": {
+      "roc_auc": 0.7802,
+      "gini": 0.5604,
+      "ks_stat": 0.4335,
+      "brier_score": 0.06632,
+      "mean_pred_pd_pct": 8.028,
+      "actual_bad_rate_pct": 8.073
+    },
+    "top2_decile_capture_pct": 56.34,
+    "max_decile_calib_err_pct": 1.516,
+    "score_psi": 9e-05
+  },
+  "default_economics_optimal": {
+    "cutoff": 0.12,
+    "approved_count": 37007.0,
+    "approval_rate_pct": 80.23,
+    "approved_bad_rate_pct": 4.44,
+    "total_ead": 22285700446.5,
+    "expected_loss": 681491949.6506877,
+    "realized_loss_proxy": 660636632.25,
+    "net_expected_profit": 1394211602.1920714,
+    "realized_net_profit": 1418046250.65,
+    "breakeven_pd": 0.12180776477306256
+  }
+}
