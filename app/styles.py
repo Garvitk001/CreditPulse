@@ -194,10 +194,11 @@ def grade_tone(risk_grade: str) -> str:
     return "red"
 
 
-def plotly_banking_layout(fig: go.Figure, height: int = 320) -> go.Figure:
+def plotly_banking_layout(fig: go.Figure, title_or_height: int | str = 320, height: int | None = None) -> go.Figure:
     """Apply clean, overlap-free institutional chart styling."""
+    resolved_height = height if height is not None else (title_or_height if isinstance(title_or_height, int) else 320)
     fig.update_layout(
-        height=height,
+        height=resolved_height,
         margin=dict(l=48, r=20, t=36, b=40),
         paper_bgcolor=BG_CARD,
         plot_bgcolor=BG_CARD,

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib
 import sys
 from pathlib import Path
 
@@ -11,11 +12,15 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from app.styles import apply_institutional_theme
-from app.tabs.tab_cutoff import render_tab_cutoff
-from app.tabs.tab_ews import render_tab_ews
-from app.tabs.tab_mis import render_tab_mis
-from app.tabs.tab_scorecard import render_tab_scorecard
+import app.data_loader as _data_loader
+import app.styles as _styles
+import app.tabs.tab_cutoff as _tab_cutoff
+import app.tabs.tab_ews as _tab_ews
+import app.tabs.tab_mis as _tab_mis
+import app.tabs.tab_scorecard as _tab_scorecard
+
+for _mod in (_styles, _data_loader, _tab_mis, _tab_ews, _tab_cutoff, _tab_scorecard):
+    importlib.reload(_mod)
 
 
 def main() -> None:
@@ -24,7 +29,7 @@ def main() -> None:
         layout="wide",
         initial_sidebar_state="collapsed",
     )
-    apply_institutional_theme()
+    _styles.apply_institutional_theme()
 
     st.markdown(
         """
@@ -50,13 +55,13 @@ def main() -> None:
     )
 
     with tab1:
-        render_tab_mis()
+        _tab_mis.render_tab_mis()
     with tab2:
-        render_tab_ews()
+        _tab_ews.render_tab_ews()
     with tab3:
-        render_tab_cutoff()
+        _tab_cutoff.render_tab_cutoff()
     with tab4:
-        render_tab_scorecard()
+        _tab_scorecard.render_tab_scorecard()
 
 
 if __name__ == "__main__":
