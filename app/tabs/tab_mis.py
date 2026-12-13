@@ -177,10 +177,18 @@ def render_tab_mis() -> None:
                         marker_cornerradius=3,
                     )
                 )
-            plotly_banking_layout(fig_cc, height=315)
+            plotly_banking_layout(fig_cc, height=300)
             fig_cc.update_layout(barmode="group")
             fig_cc.update_yaxes(title_text="Default Rate (%)")
             st.plotly_chart(fig_cc, width="stretch", config=PLOTLY_CONFIG)
+
+        with st.expander("Quick Guide: Simple Meaning of Terms", expanded=False):
+            st.markdown(
+                "- **PD (Default Rate Prediction):** Chance (0–100%) a borrower defaults within 12 months.\n"
+                "- **AUC / KS:** How well the model separates risky borrowers from safe ones (higher = better).\n"
+                "- **PSI (Drift Check):** Checks if new borrowers differ from training data (`< 0.10` means safe).\n"
+                "- **Thin-File:** Borrowers with little or no external credit bureau history."
+            )
 
     with col_c2:
         with st.container(border=True):
@@ -238,6 +246,7 @@ def render_tab_mis() -> None:
                     show_seg,
                     width="stretch",
                     hide_index=True,
+                    height=225,
                     column_config={
                         "Loans": st.column_config.NumberColumn(format="%d"),
                         "Appr@10%": st.column_config.NumberColumn(format="%.1f%%"),
@@ -251,6 +260,7 @@ def render_tab_mis() -> None:
                     psi_df.rename(columns={"metric_name": "Signal", "kind": "Type", "psi_csi_value": "Drift", "status": "Status"}),
                     width="stretch",
                     hide_index=True,
+                    height=225,
                     column_config={"Drift": st.column_config.NumberColumn(format="%.5f")},
                 )
             with tab_iv:
@@ -261,16 +271,9 @@ def render_tab_mis() -> None:
                     top_iv,
                     width="stretch",
                     hide_index=True,
+                    height=225,
                     column_config={
                         "Missing": st.column_config.NumberColumn(format="%.1f%%"),
                         "IV": st.column_config.ProgressColumn(min_value=0.0, max_value=0.7, format="%.3f"),
                     },
                 )
-
-    with st.expander("Quick Guide: Simple Meaning of Terms", expanded=False):
-        st.markdown(
-            "- **PD (Default Rate Prediction):** Chance (0–100%) a borrower defaults within 12 months.\n"
-            "- **AUC / KS:** How well the model separates risky borrowers from safe ones (higher = better).\n"
-            "- **PSI (Drift Check):** Checks if new borrowers differ from training data (`< 0.10` means safe).\n"
-            "- **Thin-File:** Borrowers with little or no external credit bureau history."
-        )
