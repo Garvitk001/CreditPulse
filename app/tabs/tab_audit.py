@@ -1,4 +1,4 @@
-"""Tab 5: How It Works, Decision Logic & Anti-Hallucination Audit."""
+"""Tab 5: Plain-English Guide — How We Check a Loan Application & Prevent Fake Results."""
 
 from __future__ import annotations
 
@@ -18,195 +18,254 @@ def render_tab_audit() -> None:
     anom = audit["data_anomalies"]
     wh = audit["warehouse_integrity"]
 
-    total_raw_rows = int(cov_df["total_rows"].sum())
     dup_rows = int(wh["master_rows"]) - int(wh["master_distinct_customers"])
-    traps_fixed = (
-        int(anom["days_employed_sentinel_count"])
-        + int(anom["cards_zero_or_neg_limit_count"])
-        + int(anom["bureau_negative_debt_count"])
-        + int(anom["bureau_non_negative_days_count"])
-    )
     card_cov = float(cov_df.loc[cov_df["table_name"] == "credit_card_balance", "applicant_coverage_pct"].iloc[0])
     no_card_pct = 100.0 - card_cov
-
     champ = metrics["champion_lightgbm"]["calibrated_test"]
-    chall = metrics["challenger_woe_logreg"]["calibrated_test"]
 
     render_kpi_strip(
         [
             (
-                "Raw Records Audited",
-                f"{total_raw_rows:,}",
-                "Across 4 relational CSV tables",
-                "Real Data",
+                "Real Loans Checked",
+                f"{int(wh['master_rows']):,}",
+                "100% real anonymized applications",
+                "No Fake Data",
                 "neutral",
             ),
             (
-                "Join Duplicate Rows",
+                "Duplicate Counting",
                 f"{dup_rows}",
-                f"{int(wh['master_rows']):,} == {int(wh['master_distinct_customers']):,} customers",
-                "Verified 1:1",
+                "Every applicant counted once",
+                "1:1 Verified",
                 "green",
             ),
             (
-                "Data Traps Cleaned",
-                f"{traps_fixed:,}",
-                "Sentinels, zero-limits, negative debts",
-                "SQL Guards",
-                "amber",
-            ),
-            (
-                "No-Card Cohort Kept NaN",
+                "No-Card Users Honest",
                 f"{no_card_pct:.1f}%",
-                "Never faked as 0% utilization",
+                "Kept blank — never faked as 0%",
                 "No Fake 0",
                 "green",
             ),
             (
-                "No-SMOTE Calibration",
+                "True Risk Calibration",
                 f"{champ['mean_pred_pd_pct']:.2f}%",
-                f"vs {champ['actual_bad_rate_pct']:.2f}% actual (AUC {champ['roc_auc']:.3f})",
-                "Calibrated",
+                f"Matches actual {champ['actual_bad_rate_pct']:.2f}% defaults",
+                "No SMOTE",
+                "green",
+            ),
+            (
+                "Fairness Protected",
+                "2 Removed",
+                "Gender & marital status excluded",
+                "Fair Lending",
                 "green",
             ),
         ]
     )
 
-    # 4-Step Decision Pipeline Flow
+    # 1. Plain-English Loan Application Journey
     with st.container(border=True):
-        card_header("How CreditPulse Makes Every Loan Decision", "Four-stage pipeline from raw relational tables to profit-based approval")
-        s1, s2, s3, s4 = st.columns(4, gap="medium")
-        steps = [
+        card_header(
+            "What Happens When Someone Applies for a Loan?",
+            "Five simple steps CreditPulse runs before saying Approve or Decline",
+        )
+        cols = st.columns(5, gap="small")
+        journey = [
             (
-                "1. Relational SQL Warehouse",
-                "DuckDB joins 4 Home Credit CSVs at 1:1 customer grain. Partial EMI rows are grouped by installment before counting late payments.",
-                "sql/01..05",
+                "Step 1: Collect Full History",
+                "Combines their loan form, other bank loans, past credit cards, and past EMIs into one clean profile.",
+                "Never double-counts split EMIs",
             ),
             (
-                "2. Early-Warning Rules",
-                "Four deterministic rules flag external overdue debt, loan-stacking, late EMIs, card usage spikes (>85%), and ATM cash draws (>30%).",
-                "2.21x Holdout Risk Lift",
+                "Step 2: Check Red Flags",
+                "Looks for urgent stress: unpaid other loans, late EMIs, sudden card spikes (>85%), or ATM cash draws.",
+                "Flagged loans default 2.2x more",
             ),
             (
-                "3. Calibrated ML + SHAP",
-                "Compares WoE Logistic Regression vs. LightGBM + Platt Calibration (no SMOTE). Excludes gender & marital status; outputs Top-3 reasons.",
-                f"AUC {champ['roc_auc']:.3f} vs {chall['roc_auc']:.3f}",
+                "Step 3: Score Default Risk",
+                "Estimates their honest chance of defaulting (0% to 100%) and assigns Risk Grade A (safest) to E (riskiest).",
+                "No gender or marital bias",
             ),
             (
-                "4. Financial Cutoff Math",
-                "Converts PD into money via Net Profit = Repaid Interest Margin - (PD x LGD x EAD) - Ops Cost, confirmed on actual defaults.",
-                "Peak at 12.0% PD",
+                "Step 4: Explain Why",
+                "Picks the Top 3 simple reasons behind the score so loan officers and customers know what drove it.",
+                "100% plain-English reasons",
+            ),
+            (
+                "Step 5: Check Profit Math",
+                "Compares expected interest profit against likely default loss and processing cost to decide Approve or Decline.",
+                "Best profit cutoff at 12.0% risk",
             ),
         ]
-        for col, (title, body, foot) in zip((s1, s2, s3, s4), steps):
+        for col, (title, body, foot) in zip(cols, journey):
             with col:
                 st.markdown(
                     f"""
-                    <div style="background:{p['sub_card']}; border:1px solid {p['border']}; border-radius:8px; padding:0.75rem 0.85rem; height:100%;">
-                        <div style="font-size:0.82rem; font-weight:700; color:{p['primary']}; margin-bottom:0.3rem;">{title}</div>
-                        <div style="font-size:0.77rem; color:{p['slate']}; line-height:1.42; margin-bottom:0.45rem;">{body}</div>
-                        <div style="font-family:'IBM Plex Mono',monospace; font-size:0.71rem; font-weight:600; color:{p['muted']};">{foot}</div>
+                    <div style="background:{p['sub_card']}; border:1px solid {p['border']}; border-radius:8px; padding:0.75rem 0.8rem; height:100%;">
+                        <div style="font-size:0.81rem; font-weight:700; color:{p['primary']}; margin-bottom:0.3rem;">{title}</div>
+                        <div style="font-size:0.76rem; color:{p['slate']}; line-height:1.42; margin-bottom:0.45rem;">{body}</div>
+                        <div style="font-size:0.71rem; font-weight:600; color:{p['green']};">{foot}</div>
                     </div>
                     """,
                     unsafe_allow_html=True,
                 )
 
+    # 2. What Exactly We Check When an Applicant Requests a Loan + How We Avoid Fake Info
     c_left, c_right = st.columns(2, gap="medium")
 
     with c_left:
         with st.container(border=True):
-            card_header("Raw Dataset Coverage & Anomaly Audit", "Live counts verified during DuckDB warehouse ingestion")
-            cov_show = cov_df.rename(
-                columns={
-                    "table_name": "Source Table",
-                    "total_rows": "Raw Rows",
-                    "distinct_sk_id_curr": "Unique IDs",
-                    "matched_applicants": "Matched",
-                    "applicant_coverage_pct": "Coverage",
-                }
+            card_header(
+                "What We Check on Every Loan Request",
+                "Six key borrower checks and the warning signs that raise risk",
             )
-            st.dataframe(
-                cov_show,
-                width="stretch",
-                hide_index=True,
-                column_config={
-                    "Raw Rows": st.column_config.NumberColumn(format="%d"),
-                    "Unique IDs": st.column_config.NumberColumn(format="%d"),
-                    "Matched": st.column_config.NumberColumn(format="%d"),
-                    "Coverage": st.column_config.ProgressColumn(min_value=0.0, max_value=100.0, format="%.2f%%"),
-                },
-            )
-
-            anom_rows = pd.DataFrame(
+            checks_tbl = pd.DataFrame(
                 [
-                    {"Check": "Employment Sentinel (DAYS_EMPLOYED = 365243)", "Rows Found": int(anom["days_employed_sentinel_count"]), "Fix Applied": "Replaced with NULL + flag"},
-                    {"Check": "Zero/Negative Card Limits (Limit <= 0)", "Rows Found": int(anom["cards_zero_or_neg_limit_count"]), "Fix Applied": "Guarded against Inf division"},
-                    {"Check": "Negative External Bureau Debt", "Rows Found": int(anom["bureau_negative_debt_count"]), "Fix Applied": "Clamped to >= 0"},
-                    {"Check": "Non-Negative Bureau Dates (DAYS_CREDIT >= 0)", "Rows Found": int(anom["bureau_non_negative_days_count"]), "Fix Applied": "Filtered strictly < 0"},
-                    {"Check": "Missing EMI Payment Dates", "Rows Found": int(anom["inst_null_entry_payment_count"]), "Fix Applied": "Tracked separately; no fake DPD"},
+                    {
+                        "What We Check": "1. Income vs. EMI Load",
+                        "Simple Question": "Can their salary comfortably pay the monthly EMI?",
+                        "Warning Sign": "EMI > 20-30% of income (especially low-income tiers)",
+                    },
+                    {
+                        "What We Check": "2. Credit Bureau Score",
+                        "Simple Question": "How have external credit bureaus rated them?",
+                        "Warning Sign": "Low bureau score or missing bureau history (Thin-File)",
+                    },
+                    {
+                        "What We Check": "3. Other Bank Debts",
+                        "Simple Question": "Are they already late or borrowing heavily elsewhere?",
+                        "Warning Sign": "Any unpaid overdue amount or 3+ new loans in 6 months",
+                    },
+                    {
+                        "What We Check": "4. Past EMI Discipline",
+                        "Simple Question": "Did they pay earlier EMIs on time and in full?",
+                        "Warning Sign": "30+ days late or 2+ short/late EMIs (22.5% default rate)",
+                    },
+                    {
+                        "What We Check": "5. Credit Card Behavior",
+                        "Simple Question": "Did they suddenly max out cards or pull ATM cash?",
+                        "Warning Sign": "Card usage > 85% (+25% jump) or ATM cash > 30% of limit",
+                    },
+                    {
+                        "What We Check": "6. Job & Loan Fit",
+                        "Simple Question": "Is their job stable and loan size reasonable for income?",
+                        "Warning Sign": "Short tenure, unemployed status, or stretched loan term",
+                    },
                 ]
             )
-            st.dataframe(
-                anom_rows,
-                width="stretch",
-                hide_index=True,
-                column_config={"Rows Found": st.column_config.NumberColumn(format="%d")},
-            )
+            st.dataframe(checks_tbl, width="stretch", hide_index=True, height=295)
 
     with c_right:
         with st.container(border=True):
-            card_header("Anti-Hallucination & Fault Prevention Ledger", "Concrete engineering locks preventing fake metrics or leakage")
-            locks_df = pd.DataFrame(
+            card_header(
+                "How We Prevent Mistakes & Fake Numbers",
+                "Simple safeguards that keep predictions truthful and reliable",
+            )
+            safeguards_tbl = pd.DataFrame(
                 [
                     {
-                        "Risk / Fault": "SMOTE Fake Probabilities",
-                        "What Breaks Normally": "Inflates default probability (~10% -> ~41%+), breaking Expected Loss math.",
-                        "CreditPulse Fix": "Banned SMOTE; uses CV-selected Platt Calibration on cal_val.",
+                        "Common Mistake": "Faking 0% for Missing Cards",
+                        "What Goes Wrong": "Pretends 71.7% non-cardholders are safe 0% card users.",
+                        "How We Fix It": "Keep missing history blank and track it as its own group.",
                     },
                     {
-                        "Risk / Fault": "Missing-CSV Zero Filling",
-                        "What Breaks Normally": "fillna(0) pretends 71.7% non-cardholders have 0% card usage.",
-                        "CreditPulse Fix": "Preserves native NaN + has_* flags; separate Missing WoE bin.",
+                        "Common Mistake": "Inflating Risk with SMOTE",
+                        "What Goes Wrong": "Creates fake defaulters and pushes risk from 8% to 41%+.",
+                        "How We Fix It": "Banned SMOTE; calibrated predictions to match real 8.07% defaults.",
                     },
                     {
-                        "Risk / Fault": "Partial-EMI Double Count",
-                        "What Breaks Normally": "1 late EMI paid in 3 installments gets counted as 3 late EMIs.",
-                        "CreditPulse Fix": "Pre-groups (SK_ID_PREV, NUM_INSTALMENT_NUMBER) first.",
+                        "Common Mistake": "Double-Counting Split EMIs",
+                        "What Goes Wrong": "1 EMI paid in 3 pieces gets counted as 3 separate late EMIs.",
+                        "How We Fix It": "Combine partial payments per EMI before counting late days.",
                     },
                     {
-                        "Risk / Fault": "Demographic / Fair-Lending Leak",
-                        "What Breaks Normally": "Rejects loans or writes SHAP reasons on gender or marital status.",
-                        "CreditPulse Fix": "Excludes CODE_GENDER & NAME_FAMILY_STATUS from PD training.",
+                        "Common Mistake": "Fake Patterns on Tiny Groups",
+                        "What Goes Wrong": "1 default out of 2 people shows a fake 50% alarm rate.",
+                        "How We Fix It": "Hide rates and mark 'Low N' whenever a group has under 30 loans.",
                     },
                     {
-                        "Risk / Fault": "Fake Cross-Sell Uplift & Low-N",
-                        "What Breaks Normally": "Invents campaign lift or shows 50% bad rate on 2-account cells.",
-                        "CreditPulse Fix": "Labels 3/5/8% as What-If scenarios; masks N < 30 as Low N.",
+                        "Common Mistake": "Using Protected Info",
+                        "What Goes Wrong": "Rejecting loans based on gender or marital status is unfair.",
+                        "How We Fix It": "Excluded both from scoring; only audited for fairness.",
                     },
                     {
-                        "Risk / Fault": "Train-Test & Temporal Leakage",
-                        "What Breaks Normally": "Bins WoE/scales before splitting or leaks post-application rows.",
-                        "CreditPulse Fix": "Splits 70/15/15 first; filters DAYS_CREDIT < 0; asserts 1:1 grain.",
+                        "Common Mistake": "Untested Profit Formulas",
+                        "What Goes Wrong": "Paper formulas can suggest bad cutoffs in real life.",
+                        "How We Fix It": "Verified profit peak (12%) directly against actual observed defaults.",
                     },
                 ]
             )
-            st.dataframe(locks_df, width="stretch", hide_index=True, height=345)
+            st.dataframe(safeguards_tbl, width="stretch", hide_index=True, height=295)
 
+    # 3. Real Worked Example + Honest Limitations
     with st.container(border=True):
-        card_header("Honest Production Caveats & Automated Tests", "What we state transparently in banking model reviews")
-        c1, c2, c3 = st.columns(3, gap="medium")
-        with c1:
+        card_header("Quick Example: Why Two Similar Borrowers Get Different Decisions", "How the rules and profit math work together")
+        ex1, ex2 = st.columns(2, gap="medium")
+        with ex1:
             st.markdown(
-                "**1. Stratified Split vs. Out-of-Time (OOT)**\n\n"
-                "Home Credit shifts calendar dates into relative days, so `train`/`test` are stratified splits (`PSI = 0.00009`). Production rollout requires monthly OOT backtesting."
+                f"""
+                <div style="background:{p['sub_card']}; border-left:4px solid {p['green']}; border-radius:6px; padding:0.75rem 0.9rem;">
+                    <div style="font-size:0.82rem; font-weight:700; color:{p['green']}; margin-bottom:0.25rem;">Example A — Approved (Grade A · ~2.5% Risk)</div>
+                    <div style="font-size:0.78rem; color:{p['slate']}; line-height:1.45;">
+                        • Steady job (6+ years), EMI is 14% of income, strong bureau score.<br/>
+                        • Zero unpaid external debt, all past EMIs paid on time, 0 red flags.<br/>
+                        • <strong>Outcome:</strong> Risk (2.5%) is well below 12% cutoff → <strong>Approved</strong> & eligible for 80/20 cross-sell.
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
             )
-        with c2:
+        with ex2:
             st.markdown(
-                "**2. Reject Inference & Policy Sliders**\n\n"
-                "Default labels (`TARGET`) exist only for approved loans. `Yield`, `Funding Cost`, `LGD`, and `CCF` are interactive policy assumptions, never claimed as CSV truth."
+                f"""
+                <div style="background:{p['sub_card']}; border-left:4px solid {p['crimson']}; border-radius:6px; padding:0.75rem 0.9rem;">
+                    <div style="font-size:0.82rem; font-weight:700; color:{p['crimson']}; margin-bottom:0.25rem;">Example B — Declined (Grade D/E · ~22% Risk)</div>
+                    <div style="font-size:0.78rem; color:{p['slate']}; line-height:1.45;">
+                        • Weak bureau score, unpaid overdue balance elsewhere, card jumped to 92% + ATM cash draw.<br/>
+                        • Expected default loss exceeds interest earned → <strong>Declined</strong>.<br/>
+                        • <strong>Top Reasons Shown:</strong> Low bureau score, card spike, active external overdue.
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
             )
-        with c3:
-            st.markdown(
-                "**3. Automated Verification Suite**\n\n"
-                "`7/7` unit & integrity tests (`tests/test_creditpulse.py`) verify EAD, profit math, `0%` Reject-All negative spread, EWS `NaN` isolation, Fair-Lending, and `100%` SHAP labels."
-            )
+
+    with st.expander("Technical Audit Numbers (For Engineers & Model Reviewers)", expanded=False):
+        cov_show = cov_df.rename(
+            columns={
+                "table_name": "Source Table",
+                "total_rows": "Raw Rows",
+                "distinct_sk_id_curr": "Unique IDs",
+                "matched_applicants": "Matched",
+                "applicant_coverage_pct": "Coverage",
+            }
+        )
+        st.dataframe(
+            cov_show,
+            width="stretch",
+            hide_index=True,
+            column_config={
+                "Raw Rows": st.column_config.NumberColumn(format="%d"),
+                "Unique IDs": st.column_config.NumberColumn(format="%d"),
+                "Matched": st.column_config.NumberColumn(format="%d"),
+                "Coverage": st.column_config.ProgressColumn(min_value=0.0, max_value=100.0, format="%.2f%%"),
+            },
+        )
+        anom_rows = pd.DataFrame(
+            [
+                {"Check": "Employment Sentinel (DAYS_EMPLOYED = 365243)", "Rows Found": int(anom["days_employed_sentinel_count"]), "Fix Applied": "Replaced with NULL + flag"},
+                {"Check": "Zero/Negative Card Limits (Limit <= 0)", "Rows Found": int(anom["cards_zero_or_neg_limit_count"]), "Fix Applied": "Guarded against Inf division"},
+                {"Check": "Negative External Bureau Debt", "Rows Found": int(anom["bureau_negative_debt_count"]), "Fix Applied": "Clamped to >= 0"},
+                {"Check": "Non-Negative Bureau Dates (DAYS_CREDIT >= 0)", "Rows Found": int(anom["bureau_non_negative_days_count"]), "Fix Applied": "Filtered strictly < 0"},
+                {"Check": "Missing EMI Payment Dates", "Rows Found": int(anom["inst_null_entry_payment_count"]), "Fix Applied": "Tracked separately; no fake DPD"},
+            ]
+        )
+        st.dataframe(
+            anom_rows,
+            width="stretch",
+            hide_index=True,
+            column_config={"Rows Found": st.column_config.NumberColumn(format="%d")},
+        )
+        st.caption(
+            "Honest Caveats: Kaggle shifts calendar dates into relative days (stratified split rather than monthly OOT), default labels exist only for approved historical loans (Reject Inference), and Yield/Funding/LGD/CCF are policy sliders rather than CSV columns."
+        )
