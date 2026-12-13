@@ -1,4 +1,4 @@
-"""Institutional banking CSS, typography, KPI strip, and Plotly styling helpers."""
+"""Clean institutional UI styles, KPI strip, and overlap-free Plotly layout helpers."""
 
 from __future__ import annotations
 
@@ -19,64 +19,60 @@ CRIMSON = "#B91C1C"
 
 
 def apply_institutional_theme() -> None:
-    """Inject restrained institutional banking CSS with zero AI-template styling."""
+    """Apply crisp, minimal banking UI styling."""
     st.markdown(
         f"""
         <style>
         html, body, [class*="css"] {{
-            font-family: "Inter", "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+            font-family: "Inter", "Segoe UI", system-ui, sans-serif;
             color: #0F172A;
         }}
         .stApp {{
             background-color: {BG_CANVAS};
         }}
         .block-container {{
-            padding-top: 3.1rem;
+            padding-top: 3.2rem;
             padding-bottom: 2.0rem;
-            max-width: 1380px;
+            max-width: 1320px;
         }}
-        /* Institutional header bar */
         .cp-header {{
             display: flex;
+            flex-wrap: wrap;
             justify-content: space-between;
             align-items: baseline;
+            gap: 0.5rem;
             border-bottom: 2px solid {NAVY};
-            padding-bottom: 0.65rem;
-            margin-bottom: 0.9rem;
+            padding-bottom: 0.55rem;
+            margin-bottom: 0.85rem;
         }}
         .cp-brand {{
-            font-size: 1.25rem;
+            font-size: 1.2rem;
             font-weight: 700;
-            letter-spacing: 0.06em;
+            letter-spacing: 0.05em;
             color: {NAVY};
             text-transform: uppercase;
         }}
         .cp-subtitle {{
-            font-size: 0.85rem;
+            font-size: 0.88rem;
             color: {SLATE};
             font-weight: 500;
         }}
         .cp-meta {{
-            font-family: "IBM Plex Mono", "Consolas", monospace;
-            font-size: 0.75rem;
+            font-size: 0.78rem;
             color: {MUTED};
             font-variant-numeric: tabular-nums;
         }}
-        /* Flat rectangular tab bar */
         .stTabs [data-baseweb="tab-list"] {{
             gap: 0px;
             border-bottom: 1px solid {BORDER};
-            background-color: transparent;
         }}
         .stTabs [data-baseweb="tab"] {{
             height: 40px;
             padding: 0 18px;
             border-radius: 0px;
-            background-color: transparent;
             color: {SLATE};
-            font-size: 0.84rem;
+            font-size: 0.86rem;
             font-weight: 600;
-            letter-spacing: 0.01em;
             border-bottom: 2px solid transparent;
         }}
         .stTabs [aria-selected="true"] {{
@@ -87,7 +83,6 @@ def apply_institutional_theme() -> None:
             border-right: 1px solid {BORDER};
             border-bottom: 2px solid {NAVY};
         }}
-        /* 5-cell hairline KPI ledger strip */
         .cp-kpi-grid {{
             display: grid;
             grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -96,44 +91,38 @@ def apply_institutional_theme() -> None:
             margin-bottom: 1rem;
         }}
         .cp-kpi-cell {{
-            padding: 0.75rem 0.95rem;
+            padding: 0.7rem 0.9rem;
             border-right: 1px solid #E2E8F0;
         }}
         .cp-kpi-cell:last-child {{
             border-right: none;
         }}
         .cp-kpi-label {{
-            font-size: 0.71rem;
+            font-size: 0.73rem;
             font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
             color: {MUTED};
-            margin-bottom: 0.25rem;
+            margin-bottom: 0.2rem;
         }}
         .cp-kpi-value {{
-            font-family: "IBM Plex Mono", "Consolas", monospace;
-            font-size: 1.25rem;
+            font-size: 1.3rem;
             font-weight: 700;
             color: {NAVY};
             font-variant-numeric: tabular-nums;
         }}
         .cp-kpi-sub {{
-            font-size: 0.73rem;
+            font-size: 0.75rem;
             color: {SLATE};
             margin-top: 0.15rem;
             font-variant-numeric: tabular-nums;
         }}
-        /* Section headers & cards */
         .cp-section-title {{
-            font-size: 0.82rem;
+            font-size: 0.88rem;
             font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
             color: {NAVY};
             border-bottom: 1px solid #E2E8F0;
-            padding-bottom: 0.35rem;
-            margin-top: 0.4rem;
-            margin-bottom: 0.75rem;
+            padding-bottom: 0.3rem;
+            margin-top: 0.5rem;
+            margin-bottom: 0.45rem;
         }}
         .cp-panel {{
             background-color: {BG_CARD};
@@ -141,39 +130,24 @@ def apply_institutional_theme() -> None:
             padding: 0.85rem 1rem;
             margin-bottom: 0.85rem;
         }}
-        .cp-note {{
-            background-color: #F8FAFC;
-            border-left: 3px solid {NAVY};
-            border-top: 1px solid #E2E8F0;
-            border-right: 1px solid #E2E8F0;
-            border-bottom: 1px solid #E2E8F0;
-            padding: 0.55rem 0.85rem;
-            font-size: 0.80rem;
-            color: {SLATE};
-            margin-bottom: 0.75rem;
-        }}
-        /* Rectangular buttons & inputs */
         .stButton > button, .stDownloadButton > button {{
-            border-radius: 3px;
+            border-radius: 4px;
             border: 1px solid {NAVY};
             background-color: {BG_CARD};
             color: {NAVY};
             font-weight: 600;
-            font-size: 0.80rem;
+            font-size: 0.82rem;
             padding: 0.35rem 0.85rem;
         }}
         .stButton > button:hover, .stDownloadButton > button:hover {{
             background-color: {NAVY};
             color: #FFFFFF;
-            border-color: {NAVY};
         }}
-        /* Status badges */
         .cp-badge {{
             display: inline-block;
-            padding: 2px 7px;
-            border-radius: 3px;
-            font-family: "IBM Plex Mono", "Consolas", monospace;
-            font-size: 0.74rem;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
             font-weight: 600;
             font-variant-numeric: tabular-nums;
         }}
@@ -188,7 +162,7 @@ def apply_institutional_theme() -> None:
 
 
 def render_kpi_strip(items: list[tuple[str, str, str]]) -> None:
-    """Render a flat 5-column institutional KPI strip."""
+    """Render a clean 5-column KPI bar."""
     cells = []
     for label, value, sub in items:
         cells.append(
@@ -212,7 +186,7 @@ def badge_html(text: str, tone: str = "slate") -> str:
 
 
 def grade_tone(risk_grade: str) -> str:
-    """Map Risk Grade A-E to restrained status color."""
+    """Map Risk Grade A-E to status color."""
     if risk_grade.startswith("A") or risk_grade.startswith("B"):
         return "green"
     if risk_grade.startswith("C"):
@@ -220,25 +194,21 @@ def grade_tone(risk_grade: str) -> str:
     return "red"
 
 
-def plotly_banking_layout(fig: go.Figure, title: str = "", height: int = 340) -> go.Figure:
-    """Apply uniform institutional styling with zero legend-vs-title overlap."""
-    has_title = bool(title)
+def plotly_banking_layout(fig: go.Figure, height: int = 320) -> go.Figure:
+    """Apply clean, overlap-free institutional chart styling."""
     fig.update_layout(
-        title=dict(text=title, font=dict(size=12, color=NAVY, family="Inter, sans-serif"), x=0.0, xanchor="left")
-        if has_title
-        else None,
         height=height,
-        margin=dict(l=48, r=20, t=54 if has_title else 34, b=42),
+        margin=dict(l=48, r=20, t=36, b=40),
         paper_bgcolor=BG_CARD,
         plot_bgcolor=BG_CARD,
-        font=dict(family="Inter, IBM Plex Sans, sans-serif", size=11, color="#1E293B"),
+        font=dict(family="Inter, Segoe UI, sans-serif", size=11, color="#1E293B"),
         legend=dict(
             orientation="h",
             yanchor="bottom",
-            y=1.01,
+            y=1.03,
             xanchor="left",
             x=0.0,
-            font=dict(size=10),
+            font=dict(size=11),
         ),
         xaxis=dict(showgrid=False, linecolor=BORDER, tickfont=dict(size=10)),
         yaxis=dict(showgrid=True, gridcolor=GRID, linecolor=BORDER, tickfont=dict(size=10)),

@@ -1,4 +1,4 @@
-"""CreditPulse — Retail Credit Underwriting, Behavioral Risk & Portfolio Economics Workbench."""
+"""CreditPulse — Loan Risk, Early-Warning & Profit Dashboard."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from app.tabs.tab_scorecard import render_tab_scorecard
 
 def main() -> None:
     st.set_page_config(
-        page_title="CreditPulse | Retail Credit Risk Workbench",
+        page_title="CreditPulse | Loan Risk & Profit Dashboard",
         layout="wide",
         initial_sidebar_state="collapsed",
     )
@@ -32,9 +32,9 @@ def main() -> None:
             <div>
                 <span class="cp-brand">CreditPulse</span>
                 &nbsp;&nbsp;|&nbsp;&nbsp;
-                <span class="cp-subtitle">Retail Credit Underwriting, Behavioral Risk &amp; Portfolio Economics Workbench</span>
+                <span class="cp-subtitle">Loan Risk, Early-Warning &amp; Profit Dashboard</span>
             </div>
-            <div class="cp-meta">DuckDB 4-Table Warehouse &middot; Calibrated LightGBM vs WoE LogReg &middot; Holdout Test N=46,127</div>
+            <div class="cp-meta">307,511 Total Applications &middot; 46,127 Unseen Test Loans</div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -42,10 +42,10 @@ def main() -> None:
 
     tab1, tab2, tab3, tab4 = st.tabs(
         [
-            "1. Executive Portfolio MIS",
-            "2. Early-Warning & Roll-Rates",
-            "3. Cutoff & Profit Simulator",
-            "4. Scorecard & 80/20 Cross-Sell",
+            "1. Portfolio Overview",
+            "2. Early Warnings",
+            "3. Profit & Cutoff",
+            "4. Customer Check",
         ]
     )
 

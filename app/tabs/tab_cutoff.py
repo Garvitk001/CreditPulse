@@ -1,4 +1,4 @@
-"""Tab 3: Approval Cutoff, Expected Loss & Unit-Economics Profit Simulator."""
+"""Tab 3: Approval Cutoff & Portfolio Profit Simulator."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from app.data_loader import load_scored_portfolio
-from app.styles import AMBER, CRIMSON, GREEN, MUTED, NAVY, SLATE, plotly_banking_layout, render_kpi_strip
+from app.styles import AMBER, CRIMSON, GREEN, NAVY, SLATE, plotly_banking_layout, render_kpi_strip
 import src.economics.simulator as _sim
 
 importlib.reload(_sim)
@@ -21,28 +21,32 @@ simulate_cutoff_curve = _sim.simulate_cutoff_curve
 def render_tab_cutoff() -> None:
     scored = load_scored_portfolio()
 
-    st.markdown(
-        '<div class="cp-note"><strong>Data vs. Policy Separation:</strong> Default probabilities (PD), loan sizes (<code>AMT_CREDIT</code>), and actual defaults come from the holdout test set (n = 46,127). Pick a scenario preset below or tune Yield, Funding Cost, Loss Given Default (LGD), Ops Cost, and Revolving CCF manually.</div>',
-        unsafe_allow_html=True,
-    )
-
-    scenario = st.radio(
-        "Policy Stress-Test Preset",
-        [
-            "Base Policy (18% Yield | 8% CoF | 70% LGD)",
-            "Recession Stress (18% Yield | 10% CoF | 85% LGD)",
-            "Aggressive Growth (22% Yield | 7% CoF | 60% LGD)",
-            "Negative Spread Stress (10% Yield | 14% CoF -> Reject All)",
-            "Custom Sliders",
-        ],
-        horizontal=True,
-    )
+    p_col, e_col = st.columns([1.2, 1.0])
+    with p_col:
+        scenario = st.selectbox(
+            "Policy Scenario Preset",
+            [
+                "Standard Policy (18% Yield, 8% Funding, 70% LGD)",
+                "Recession Stress (18% Yield, 10% Funding, 85% LGD)",
+                "Growth Mode (22% Yield, 7% Funding, 60% LGD)",
+                "Loss-Making Rate (10% Yield, 14% Funding -> Reject All)",
+                "Custom Sliders",
+            ],
+        )
+    with e_col:
+        ead_mode_label = st.selectbox(
+            "Loan Exposure Basis",
+            [
+                "Contract-Aware (Loans = 100%, Credit Lines = CCF%)",
+                "Uniform Principal (All = 100% of Credit)",
+            ],
+        )
 
     preset_defaults = {
-        "Base Policy (18% Yield | 8% CoF | 70% LGD)": (12.0, 18.0, 8.0, 70.0, 1500, 65),
-        "Recession Stress (18% Yield | 10% CoF | 85% LGD)": (7.5, 18.0, 10.0, 85.0, 1500, 75),
-        "Aggressive Growth (22% Yield | 7% CoF | 60% LGD)": (19.0, 22.0, 7.0, 60.0, 1500, 60),
-        "Negative Spread Stress (10% Yield | 14% CoF -> Reject All)": (0.0, 10.0, 14.0, 70.0, 1500, 65),
+        "Standard Policy (18% Yield, 8% Funding, 70% LGD)": (12.0, 18.0, 8.0, 70.0, 1500, 65),
+        "Recession Stress (18% Yield, 10% Funding, 85% LGD)": (7.5, 18.0, 10.0, 85.0, 1500, 75),
+        "Growth Mode (22% Yield, 7% Funding, 60% LGD)": (19.0, 22.0, 7.0, 60.0, 1500, 60),
+        "Loss-Making Rate (10% Yield, 14% Funding -> Reject All)": (0.0, 10.0, 14.0, 70.0, 1500, 65),
     }
     def_cut, def_yld, def_cof, def_lgd, def_ops, def_ccf = preset_defaults.get(
         scenario, (12.0, 18.0, 8.0, 70.0, 1500, 65)
@@ -50,23 +54,18 @@ def render_tab_cutoff() -> None:
 
     c1, c2, c3, c4, c5, c6 = st.columns(6)
     with c1:
-        pd_cutoff_pct = st.slider("PD Approval Cutoff (%)", min_value=0.0, max_value=35.0, value=def_cut, step=0.5, key=f"cut_{scenario}")
+        pd_cutoff_pct = st.slider("Max Risk Allowed (%)", min_value=0.0, max_value=35.0, value=def_cut, step=0.5, key=f"cut_{scenario}")
     with c2:
-        yield_pct = st.slider("Interest Yield (%)", min_value=10.0, max_value=28.0, value=def_yld, step=0.5, key=f"yld_{scenario}")
+        yield_pct = st.slider("Interest Earned (%)", min_value=10.0, max_value=28.0, value=def_yld, step=0.5, key=f"yld_{scenario}")
     with c3:
-        cof_pct = st.slider("Cost of Funds (%)", min_value=4.0, max_value=14.0, value=def_cof, step=0.5, key=f"cof_{scenario}")
+        cof_pct = st.slider("Funding Cost (%)", min_value=4.0, max_value=14.0, value=def_cof, step=0.5, key=f"cof_{scenario}")
     with c4:
-        lgd_pct = st.slider("Loss If Defaulted / LGD (%)", min_value=30.0, max_value=90.0, value=def_lgd, step=1.0, key=f"lgd_{scenario}")
+        lgd_pct = st.slider("Loss If Defaulted (%)", min_value=30.0, max_value=90.0, value=def_lgd, step=1.0, key=f"lgd_{scenario}")
     with c5:
-        ops_cost = st.number_input("Acquisition/Ops Cost (MU)", min_value=0, max_value=10000, value=def_ops, step=250, key=f"ops_{scenario}")
+        ops_cost = st.number_input("Processing Cost", min_value=0, max_value=10000, value=def_ops, step=250, key=f"ops_{scenario}")
     with c6:
-        ccf_pct = st.slider("Revolving CCF (%)", min_value=20, max_value=100, value=def_ccf, step=5, key=f"ccf_{scenario}")
+        ccf_pct = st.slider("Credit Line Usage (%)", min_value=20, max_value=100, value=def_ccf, step=5, key=f"ccf_{scenario}")
 
-    ead_mode_label = st.radio(
-        "EAD Calculation Basis",
-        ["Contract-Aware (Cash Loans = Full Principal, Revolving = CCF x Limit)", "Flat Principal (EAD = AMT_CREDIT)"],
-        horizontal=True,
-    )
     ead_mode = "contract_aware" if ead_mode_label.startswith("Contract-Aware") else "flat_principal"
     ccf = ccf_pct / 100.0
 
@@ -96,45 +95,47 @@ def render_tab_cutoff() -> None:
     render_kpi_strip(
         [
             (
-                "Approval Rate",
-                f"{current['approval_rate_pct']:.2f}%",
-                f"{current['approved_count']:,} / {len(scored):,} approved",
+                "Approved Loans",
+                f"{current['approval_rate_pct']:.1f}%",
+                f"{current['approved_count']:,} of {len(scored):,} approved",
             ),
             (
-                "Approved Bad Rate",
+                "Approved Default Rate",
                 f"{current['approved_bad_rate_pct']:.2f}%",
-                f"vs {100.0 * scored['TARGET'].mean():.2f}% unfiltered book",
+                f"Down from {100.0 * scored['TARGET'].mean():.2f}% unfiltered",
             ),
             (
-                "Approved EAD",
-                f"{current['total_ead'] / 1e9:.2f}B MU",
-                f"Mode: {'Contract-Aware' if ead_mode == 'contract_aware' else 'Flat Principal'}",
+                "Approved Loan Value",
+                f"{current['total_ead'] / 1e9:.2f}B",
+                "Total exposure at risk",
             ),
             (
-                "Expected Loss (EL)",
-                f"{current['expected_loss'] / 1e6:,.1f}M MU",
-                f"Realized Loss Proxy: {current['realized_loss_proxy'] / 1e6:,.1f}M MU",
+                "Expected Loss",
+                f"{current['expected_loss'] / 1e6:,.1f}M",
+                f"Actual defaults loss: {current['realized_loss_proxy'] / 1e6:,.1f}M",
             ),
             (
                 "Net Expected Profit",
-                f"{current['net_expected_profit'] / 1e6:,.1f}M MU",
-                f"Realized Backtest: {current['realized_net_profit']/1e6:,.1f}M | Peak: {optimal['cutoff']*100:.1f}%",
+                f"{current['net_expected_profit'] / 1e6:,.1f}M",
+                f"Actual backtest: {current['realized_net_profit']/1e6:,.1f}M",
             ),
         ]
     )
 
-    col_left, col_right = st.columns([1.25, 1.0], gap="medium")
+    col_left, col_right = st.columns([1.2, 1.0], gap="medium")
 
     with col_left:
-        st.markdown('<div class="cp-section-title">Net Portfolio Profit Curve Across PD Cutoffs</div>', unsafe_allow_html=True)
-        st.caption("Solid navy = model estimate; dotted green = actual defaults backtest. Approving past Break-Even PD destroys net profit.")
+        st.markdown('<div class="cp-section-title">Net Profit Across Risk Cutoffs</div>', unsafe_allow_html=True)
+        st.caption(
+            f"Best Cutoff: {optimal['cutoff']*100:.1f}% (green) · Break-Even Limit: {optimal['breakeven_pd']*100:.1f}% (amber) · Selected: {pd_cutoff_pct:.1f}% (red)"
+        )
         fig_prof = go.Figure()
         fig_prof.add_trace(
             go.Scatter(
                 x=curve_df["cutoff"] * 100.0,
                 y=curve_df["net_expected_profit"] / 1e6,
                 mode="lines",
-                name="Model-Expected Profit (M MU)",
+                name="Model Expected Profit (M)",
                 line=dict(color=NAVY, width=2.5),
             )
         )
@@ -143,45 +144,27 @@ def render_tab_cutoff() -> None:
                 x=curve_df["cutoff"] * 100.0,
                 y=curve_df["realized_net_profit"] / 1e6,
                 mode="lines",
-                name="Realized Backtest Profit (Observed TARGET)",
+                name="Actual Backtest Profit (M)",
                 line=dict(color=GREEN, width=2.0, dash="dot"),
             )
         )
-        fig_prof.add_vline(
-            x=optimal["cutoff"] * 100.0,
-            line_dash="dash",
-            line_color=GREEN,
-            annotation_text=f"Optimal Peak ({optimal['cutoff']*100:.1f}%)",
-            annotation_position="top left",
-        )
-        fig_prof.add_vline(
-            x=optimal["breakeven_pd"] * 100.0,
-            line_dash="dot",
-            line_color=AMBER,
-            annotation_text=f"Break-Even ({optimal['breakeven_pd']*100:.1f}%)",
-            annotation_position="bottom right",
-        )
-        fig_prof.add_vline(
-            x=pd_cutoff_pct,
-            line_dash="solid",
-            line_color=CRIMSON,
-            annotation_text=f"Selected ({pd_cutoff_pct:.1f}%)",
-            annotation_position="top right",
-        )
-        plotly_banking_layout(fig_prof, "", height=345)
-        fig_prof.update_xaxes(title_text="PD Approval Cutoff (%)")
-        fig_prof.update_yaxes(title_text="Net Expected Profit (Million MU)")
+        fig_prof.add_vline(x=optimal["cutoff"] * 100.0, line_dash="dash", line_color=GREEN)
+        fig_prof.add_vline(x=optimal["breakeven_pd"] * 100.0, line_dash="dot", line_color=AMBER)
+        fig_prof.add_vline(x=pd_cutoff_pct, line_dash="solid", line_color=CRIMSON)
+        plotly_banking_layout(fig_prof, height=330)
+        fig_prof.update_xaxes(title_text="Max Risk Allowed (%)")
+        fig_prof.update_yaxes(title_text="Net Profit (Million)")
         st.plotly_chart(fig_prof, width="stretch")
 
     with col_right:
-        st.markdown('<div class="cp-section-title">Growth vs. Credit Quality Trade-Off</div>', unsafe_allow_html=True)
-        st.caption("Higher cutoff approves more borrowers (navy) but raises the default rate among approved loans (red).")
+        st.markdown('<div class="cp-section-title">Approval Volume vs. Default Rate</div>', unsafe_allow_html=True)
+        st.caption("Higher cutoff approves more loans (navy) but raises defaults among approved borrowers (red).")
         fig_tr = go.Figure()
         fig_tr.add_trace(
             go.Scatter(
                 x=curve_df["cutoff"] * 100.0,
                 y=curve_df["approval_rate_pct"],
-                name="Approval Rate (%)",
+                name="Approved %",
                 line=dict(color=NAVY, width=2.2),
             )
         )
@@ -189,22 +172,21 @@ def render_tab_cutoff() -> None:
             go.Scatter(
                 x=curve_df["cutoff"] * 100.0,
                 y=curve_df["approved_bad_rate_pct"],
-                name="Approved Bad Rate (%)",
+                name="Approved Default %",
                 line=dict(color=CRIMSON, width=2.2),
                 yaxis="y2",
             )
         )
         fig_tr.add_vline(x=pd_cutoff_pct, line_dash="solid", line_color=SLATE, opacity=0.7)
-        plotly_banking_layout(fig_tr, "", height=345)
+        plotly_banking_layout(fig_tr, height=330)
         fig_tr.update_layout(
-            yaxis=dict(title="Approval Rate (%)", showgrid=True, gridcolor="#EEF2F6"),
-            yaxis2=dict(title="Approved Bad Rate (%)", overlaying="y", side="right", showgrid=False),
+            yaxis=dict(title="Approved %", showgrid=True, gridcolor="#EEF2F6"),
+            yaxis2=dict(title="Approved Default %", overlaying="y", side="right", showgrid=False),
         )
-        fig_tr.update_xaxes(title_text="PD Approval Cutoff (%)")
+        fig_tr.update_xaxes(title_text="Max Risk Allowed (%)")
         st.plotly_chart(fig_tr, width="stretch")
 
-    # Risk Grade Decision Breakdown at Selected Cutoff
-    st.markdown('<div class="cp-section-title">Risk Grade Exposure & Expected Loss Breakdown at Selected Cutoff</div>', unsafe_allow_html=True)
+    st.markdown('<div class="cp-section-title">Approval Summary by Risk Grade (A = Safest, E = Riskiest)</div>', unsafe_allow_html=True)
     grade_df = scored[["risk_grade", "pd_calibrated", "TARGET"]].copy()
     grade_df["ead"] = ead_vec
     grade_df["expected_loss"] = grade_df["pd_calibrated"] * (lgd_pct / 100.0) * grade_df["ead"]
@@ -214,22 +196,29 @@ def render_tab_cutoff() -> None:
     grade_summary = (
         grade_df.groupby(["risk_grade", "decision"], observed=False)
         .agg(
-            Accounts=("pd_calibrated", "count"),
-            Mean_PD_Pct=("pd_calibrated", lambda s: round(100.0 * s.mean(), 2)),
-            Actual_Bad_Pct=("TARGET", lambda s: round(100.0 * s.mean(), 2)),
-            Total_EAD_M=("ead", lambda s: round(s.sum() / 1e6, 2)),
-            Expected_Loss_M=("expected_loss", lambda s: round(s.sum() / 1e6, 2)),
+            Loans=("pd_calibrated", "count"),
+            Mean_PD=("pd_calibrated", lambda s: round(100.0 * s.mean(), 2)),
+            Actual_Bad=("TARGET", lambda s: round(100.0 * s.mean(), 2)),
+            Loan_Value_M=("ead", lambda s: round(s.sum() / 1e6, 1)),
+            Expected_Loss_M=("expected_loss", lambda s: round(s.sum() / 1e6, 1)),
         )
         .reset_index()
         .rename(
             columns={
                 "risk_grade": "Risk Grade",
-                "decision": "Cutoff Decision",
-                "Mean_PD_Pct": "Mean PD %",
-                "Actual_Bad_Pct": "Actual Bad %",
-                "Total_EAD_M": "Total EAD (M MU)",
-                "Expected_Loss_M": "Expected Loss (M MU)",
+                "decision": "Decision",
+                "Mean_PD": "Predicted Risk %",
+                "Actual_Bad": "Actual Default %",
+                "Loan_Value_M": "Loan Value (M)",
+                "Expected_Loss_M": "Expected Loss (M)",
             }
         )
     )
     st.dataframe(grade_summary, width="stretch", hide_index=True)
+
+    with st.expander("Quick Guide: How Profit Math Works", expanded=False):
+        st.markdown(
+            "- **Net Profit:** `(Interest Earned - Funding Cost) on Repaid Loans` minus `Loss on Defaulted Loans` minus `Processing Cost`.\n"
+            "- **Break-Even Limit:** Beyond this risk level, default losses exceed interest profit—so approving lowers total profit.\n"
+            "- **Model vs. Actual Lines:** Dotted green line uses real observed defaults (`TARGET`), confirming the profit peak is genuine."
+        )
