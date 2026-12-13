@@ -26,10 +26,10 @@ def apply_institutional_theme() -> None:
     st.markdown(
         f"""
         <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
 
         html, body, [class*="css"] {{
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            font-family: 'IBM Plex Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
             color: #0F172A;
         }}
         .stApp {{
@@ -179,7 +179,7 @@ def apply_institutional_theme() -> None:
         .cp-tag-red     {{ background: #FEE2E2; color: {CRIMSON}; }}
 
         .cp-kpi-value {{
-            font-family: 'JetBrains Mono', 'Consolas', monospace;
+            font-family: 'IBM Plex Mono', 'Consolas', monospace;
             font-size: 1.38rem;
             font-weight: 700;
             color: {NAVY};
@@ -328,7 +328,7 @@ def plotly_banking_layout(fig: go.Figure, title_or_height: int | str = 300, heig
         margin=dict(l=44, r=16, t=34, b=36),
         paper_bgcolor=BG_CARD,
         plot_bgcolor=BG_CARD,
-        font=dict(family="Inter, Segoe UI, sans-serif", size=11, color="#334155"),
+        font=dict(family="IBM Plex Sans, Segoe UI, Helvetica Neue, sans-serif", size=11, color="#334155"),
         legend=dict(
             orientation="h",
             yanchor="bottom",

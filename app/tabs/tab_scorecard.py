@@ -243,9 +243,9 @@ def render_tab_scorecard() -> None:
                     <div>{badge_html(grade, tone)} &nbsp; {badge_html(outcome_txt, outcome_tone)}</div>
                 </div>
                 <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:0.5rem; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; padding:0.65rem 0.85rem; margin-bottom:0.65rem;">
-                    <div><span style="font-size:0.72rem; color:{MUTED};">Default Risk (PD)</span><br/><strong style="font-family:JetBrains Mono,monospace; font-size:1.12rem; color:{NAVY};">{pd_cal*100:.2f}%</strong></div>
-                    <div><span style="font-size:0.72rem; color:{MUTED};">Baseline Score</span><br/><strong style="font-family:JetBrains Mono,monospace; font-size:1.12rem; color:{SLATE};">{pd_lr_txt}</strong></div>
-                    <div><span style="font-size:0.72rem; color:{MUTED};">Loan Requested</span><br/><strong style="font-family:JetBrains Mono,monospace; font-size:1.12rem; color:{NAVY};">{cust['AMT_CREDIT']:,.0f}</strong></div>
+                    <div><span style="font-size:0.72rem; color:{MUTED};">Default Risk (PD)</span><br/><strong style="font-family:'IBM Plex Mono',Consolas,monospace; font-size:1.12rem; color:{NAVY};">{pd_cal*100:.2f}%</strong></div>
+                    <div><span style="font-size:0.72rem; color:{MUTED};">Baseline Score</span><br/><strong style="font-family:'IBM Plex Mono',Consolas,monospace; font-size:1.12rem; color:{SLATE};">{pd_lr_txt}</strong></div>
+                    <div><span style="font-size:0.72rem; color:{MUTED};">Loan Requested</span><br/><strong style="font-family:'IBM Plex Mono',Consolas,monospace; font-size:1.12rem; color:{NAVY};">{cust['AMT_CREDIT']:,.0f}</strong></div>
                 </div>
                 """,
                 unsafe_allow_html=True,
