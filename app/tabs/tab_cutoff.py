@@ -22,23 +22,45 @@ def render_tab_cutoff() -> None:
     scored = load_scored_portfolio()
 
     st.markdown(
-        '<div class="cp-note"><strong>Data vs. Policy Separation:</strong> Calibrated PDs, Requested Credit (<code>AMT_CREDIT</code>), Contract Types, and Observed Defaults are data-observed from the holdout test set (n = 46,127). Yield, Cost of Funds, LGD, Ops Cost, and CCF below are interactive <strong>Bank Policy Assumptions</strong>.</div>',
+        '<div class="cp-note"><strong>Data vs. Policy Separation:</strong> Default probabilities (PD), loan sizes (<code>AMT_CREDIT</code>), and actual defaults come from the holdout test set (n = 46,127). Pick a scenario preset below or tune Yield, Funding Cost, Loss Given Default (LGD), Ops Cost, and Revolving CCF manually.</div>',
         unsafe_allow_html=True,
+    )
+
+    scenario = st.radio(
+        "Policy Stress-Test Preset",
+        [
+            "Base Policy (18% Yield | 8% CoF | 70% LGD)",
+            "Recession Stress (18% Yield | 10% CoF | 85% LGD)",
+            "Aggressive Growth (22% Yield | 7% CoF | 60% LGD)",
+            "Negative Spread Stress (10% Yield | 14% CoF -> Reject All)",
+            "Custom Sliders",
+        ],
+        horizontal=True,
+    )
+
+    preset_defaults = {
+        "Base Policy (18% Yield | 8% CoF | 70% LGD)": (12.0, 18.0, 8.0, 70.0, 1500, 65),
+        "Recession Stress (18% Yield | 10% CoF | 85% LGD)": (7.5, 18.0, 10.0, 85.0, 1500, 75),
+        "Aggressive Growth (22% Yield | 7% CoF | 60% LGD)": (19.0, 22.0, 7.0, 60.0, 1500, 60),
+        "Negative Spread Stress (10% Yield | 14% CoF -> Reject All)": (0.0, 10.0, 14.0, 70.0, 1500, 65),
+    }
+    def_cut, def_yld, def_cof, def_lgd, def_ops, def_ccf = preset_defaults.get(
+        scenario, (12.0, 18.0, 8.0, 70.0, 1500, 65)
     )
 
     c1, c2, c3, c4, c5, c6 = st.columns(6)
     with c1:
-        pd_cutoff_pct = st.slider("PD Approval Cutoff (%)", min_value=0.0, max_value=35.0, value=12.0, step=0.5)
+        pd_cutoff_pct = st.slider("PD Approval Cutoff (%)", min_value=0.0, max_value=35.0, value=def_cut, step=0.5, key=f"cut_{scenario}")
     with c2:
-        yield_pct = st.slider("Effective Yield (%)", min_value=10.0, max_value=28.0, value=18.0, step=0.5)
+        yield_pct = st.slider("Interest Yield (%)", min_value=10.0, max_value=28.0, value=def_yld, step=0.5, key=f"yld_{scenario}")
     with c3:
-        cof_pct = st.slider("Cost of Funds (%)", min_value=4.0, max_value=14.0, value=8.0, step=0.5)
+        cof_pct = st.slider("Cost of Funds (%)", min_value=4.0, max_value=14.0, value=def_cof, step=0.5, key=f"cof_{scenario}")
     with c4:
-        lgd_pct = st.slider("LGD (%)", min_value=30.0, max_value=90.0, value=70.0, step=1.0)
+        lgd_pct = st.slider("Loss If Defaulted / LGD (%)", min_value=30.0, max_value=90.0, value=def_lgd, step=1.0, key=f"lgd_{scenario}")
     with c5:
-        ops_cost = st.number_input("Acquisition/Ops Cost (MU)", min_value=0, max_value=10000, value=1500, step=250)
+        ops_cost = st.number_input("Acquisition/Ops Cost (MU)", min_value=0, max_value=10000, value=def_ops, step=250, key=f"ops_{scenario}")
     with c6:
-        ccf_pct = st.slider("Revolving CCF (%)", min_value=20, max_value=100, value=65, step=5)
+        ccf_pct = st.slider("Revolving CCF (%)", min_value=20, max_value=100, value=def_ccf, step=5, key=f"ccf_{scenario}")
 
     ead_mode_label = st.radio(
         "EAD Calculation Basis",
@@ -105,6 +127,7 @@ def render_tab_cutoff() -> None:
 
     with col_left:
         st.markdown('<div class="cp-section-title">Net Portfolio Profit Curve Across PD Cutoffs</div>', unsafe_allow_html=True)
+        st.caption("Solid navy = model estimate; dotted green = actual defaults backtest. Approving past Break-Even PD destroys net profit.")
         fig_prof = go.Figure()
         fig_prof.add_trace(
             go.Scatter(
@@ -145,13 +168,14 @@ def render_tab_cutoff() -> None:
             annotation_text=f"Selected ({pd_cutoff_pct:.1f}%)",
             annotation_position="top right",
         )
-        plotly_banking_layout(fig_prof, "Approving above Break-Even PD destroys net margin via Expected Loss", height=360)
+        plotly_banking_layout(fig_prof, "", height=345)
         fig_prof.update_xaxes(title_text="PD Approval Cutoff (%)")
         fig_prof.update_yaxes(title_text="Net Expected Profit (Million MU)")
         st.plotly_chart(fig_prof, width="stretch")
 
     with col_right:
         st.markdown('<div class="cp-section-title">Growth vs. Credit Quality Trade-Off</div>', unsafe_allow_html=True)
+        st.caption("Higher cutoff approves more borrowers (navy) but raises the default rate among approved loans (red).")
         fig_tr = go.Figure()
         fig_tr.add_trace(
             go.Scatter(
@@ -171,7 +195,7 @@ def render_tab_cutoff() -> None:
             )
         )
         fig_tr.add_vline(x=pd_cutoff_pct, line_dash="solid", line_color=SLATE, opacity=0.7)
-        plotly_banking_layout(fig_tr, "Approval Volume vs. Post-Cutoff Default Rate", height=360)
+        plotly_banking_layout(fig_tr, "", height=345)
         fig_tr.update_layout(
             yaxis=dict(title="Approval Rate (%)", showgrid=True, gridcolor="#EEF2F6"),
             yaxis2=dict(title="Approved Bad Rate (%)", overlaying="y", side="right", showgrid=False),

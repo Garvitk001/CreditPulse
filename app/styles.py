@@ -31,7 +31,7 @@ def apply_institutional_theme() -> None:
             background-color: {BG_CANVAS};
         }}
         .block-container {{
-            padding-top: 1.25rem;
+            padding-top: 3.1rem;
             padding-bottom: 2.0rem;
             max-width: 1380px;
         }}
@@ -221,11 +221,14 @@ def grade_tone(risk_grade: str) -> str:
 
 
 def plotly_banking_layout(fig: go.Figure, title: str = "", height: int = 340) -> go.Figure:
-    """Apply uniform institutional styling to any Plotly figure."""
+    """Apply uniform institutional styling with zero legend-vs-title overlap."""
+    has_title = bool(title)
     fig.update_layout(
-        title=dict(text=title, font=dict(size=13, color=NAVY, family="Inter, sans-serif"), x=0.0, xanchor="left"),
+        title=dict(text=title, font=dict(size=12, color=NAVY, family="Inter, sans-serif"), x=0.0, xanchor="left")
+        if has_title
+        else None,
         height=height,
-        margin=dict(l=48, r=24, t=42, b=42),
+        margin=dict(l=48, r=20, t=54 if has_title else 34, b=42),
         paper_bgcolor=BG_CARD,
         plot_bgcolor=BG_CARD,
         font=dict(family="Inter, IBM Plex Sans, sans-serif", size=11, color="#1E293B"),
@@ -233,8 +236,8 @@ def plotly_banking_layout(fig: go.Figure, title: str = "", height: int = 340) ->
             orientation="h",
             yanchor="bottom",
             y=1.01,
-            xanchor="right",
-            x=1.0,
+            xanchor="left",
+            x=0.0,
             font=dict(size=10),
         ),
         xaxis=dict(showgrid=False, linecolor=BORDER, tickfont=dict(size=10)),

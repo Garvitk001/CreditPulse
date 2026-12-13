@@ -60,4 +60,9 @@ def score_single_applicant(applicant_features: dict[str, Any], bundle_path: Path
             str(reasons["top_reason_2"]),
             str(reasons["top_reason_3"]),
         ],
+        "top_shaps": [
+            float(reasons["top_shap_1"]),
+            float(reasons["top_shap_2"]),
+            float(reasons["top_shap_3"]),
+        ],
     }

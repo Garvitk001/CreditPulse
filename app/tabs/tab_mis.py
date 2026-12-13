@@ -33,38 +33,44 @@ def render_tab_mis() -> None:
     render_kpi_strip(
         [
             (
-                "Holdout Test Exposure",
+                "Unseen Test Exposure (EAD)",
                 f"{total_ead_test / 1e9:.2f}B MU",
-                f"{len(scored):,} test loans (of {int(wh_int['master_rows']):,} total)",
+                f"{len(scored):,} unseen loans (of {int(wh_int['master_rows']):,} total)",
             ),
             (
-                "Observed Bad Rate",
+                "Observed Default Rate",
                 f"{cal_m['actual_bad_rate_pct']:.2f}%",
-                f"{int(scored['TARGET'].sum()):,} observed defaults",
+                f"{int(scored['TARGET'].sum()):,} actual defaults in test set",
             ),
             (
-                "Calibrated Mean PD",
+                "Predicted Default Rate (PD)",
                 f"{cal_m['mean_pred_pd_pct']:.2f}%",
-                f"AUC {cal_m['roc_auc']:.4f} | KS {cal_m['ks_stat']:.4f} | Gini {cal_m['gini']:.4f}",
+                f"AUC {cal_m['roc_auc']:.3f} | Gap (KS) {cal_m['ks_stat']*100:.1f}% | Gini {cal_m['gini']:.3f}",
             ),
             (
-                "Top-20% Default Capture",
+                "Top-20% Risk Capture",
                 f"{champ['top2_decile_capture_pct']:.2f}%",
-                f"Decile 1 Lift {deciles.loc[deciles['decile'] == 1, 'lift'].iloc[0]:.2f}x",
+                f"Riskiest 10% tier = {deciles.loc[deciles['decile'] == 1, 'lift'].iloc[0]:.2f}x avg risk",
             ),
             (
-                "Score PSI (Train vs Test)",
+                "Model Drift Check (PSI)",
                 f"{psi_val:.5f}",
-                f"Governance Status: {psi_status}",
+                f"Status: {psi_status} (Score shift check)",
             ),
         ]
+    )
+
+    st.markdown(
+        '<div class="cp-note"><strong>Plain-English Summary:</strong> On 46,127 unseen loans, our model predicts an <strong>8.03%</strong> average default rate (matching the actual <strong>8.07%</strong>) and catches <strong>56.34%</strong> of all defaults inside the riskiest 20% of applicants.</div>',
+        unsafe_allow_html=True,
     )
 
     col_left, col_right = st.columns(2, gap="medium")
 
     # Left: Income Tier x DTI Heatmap with N < 30 suppression indicator
     with col_left:
-        st.markdown('<div class="cp-section-title">Portfolio Default Rate Heatmap (Income Tier x DTI — Full Book N=307,511)</div>', unsafe_allow_html=True)
+        st.markdown('<div class="cp-section-title">Portfolio Default Rate Heatmap (Income Tier x Debt-to-Income — Full Book N=307,511)</div>', unsafe_allow_html=True)
+        st.caption("Darker red = higher default rate. Cells with fewer than 30 accounts (N < 30) show 'Low N' so tiny samples never mislead.")
         inc_dti = mis_seg[mis_seg["segment_type"] == "Income_x_DTI"].copy()
         inc_order = ["Q1_Low", "Q2_LowerMid", "Q3_UpperMid", "Q4_High"]
         dti_order = ["<12%", "12-20%", "20-30%", ">30%", "Missing"]
@@ -102,13 +108,14 @@ def render_tab_mis() -> None:
                 colorbar=dict(title="Bad %", thickness=12),
             )
         )
-        plotly_banking_layout(fig_hm, "Cells with N < 30 are suppressed to prevent small-sample distortion", height=340)
+        plotly_banking_layout(fig_hm, "", height=330)
         fig_hm.update_yaxes(showgrid=False, autorange="reversed")
         st.plotly_chart(fig_hm, width="stretch")
 
     # Right: Decile Lift & Calibration Verification
     with col_right:
-        st.markdown('<div class="cp-section-title">Decile Risk Ranking & PD Calibration Alignment</div>', unsafe_allow_html=True)
+        st.markdown('<div class="cp-section-title">Risk Ranking & Prediction Alignment (Holdout Test N=46,127)</div>', unsafe_allow_html=True)
+        st.caption("D1 (riskiest 10%) down to D10 (safest 10%). Navy bars = actual defaults; red line = model predicted default probability.")
         fig_dec = go.Figure()
         fig_dec.add_trace(
             go.Bar(
@@ -129,7 +136,7 @@ def render_tab_mis() -> None:
                 marker=dict(size=6, color=CRIMSON),
             )
         )
-        plotly_banking_layout(fig_dec, "Decile 1 (Highest Risk) to Decile 10 (Lowest Risk) — Test Split", height=340)
+        plotly_banking_layout(fig_dec, "", height=330)
         fig_dec.update_yaxes(title_text="Default Rate / PD (%)")
         st.plotly_chart(fig_dec, width="stretch")
 
@@ -137,7 +144,8 @@ def render_tab_mis() -> None:
 
     # Left: Card Utilization & Thin-File Cohort Isolation
     with col_c1:
-        st.markdown('<div class="cp-section-title">Card Utilization & Thin-File Separation (Full Book N=307,511)</div>', unsafe_allow_html=True)
+        st.markdown('<div class="cp-section-title">Card Usage & Thin-File Separation (Full Book N=307,511)</div>', unsafe_allow_html=True)
+        st.caption("Borrowers with No Card History (11.0% thin-file default) are kept strictly separate from 0-30% Low Usage (5.6%).")
         cc_seg = mis_seg[mis_seg["segment_type"] == "Card_Utilization_Cohort"].copy()
         bucket_order = [
             "0-30% Util",
@@ -166,7 +174,7 @@ def render_tab_mis() -> None:
                     marker_color=bar_color,
                 )
             )
-        plotly_banking_layout(fig_cc, "No Card History (11.01% Thin-File) kept strictly separate from 0-30% Util", height=330)
+        plotly_banking_layout(fig_cc, "", height=320)
         fig_cc.update_layout(barmode="group")
         fig_cc.update_yaxes(title_text="Observed Bad Rate (%)")
         st.plotly_chart(fig_cc, width="stretch")
@@ -225,4 +233,14 @@ def render_tab_mis() -> None:
             )
             st.dataframe(psi_df, width="stretch", hide_index=True)
         with tab_iv:
-            st.dataframe(woe_iv.head(12), width="stretch", hide_index=True)
+            top_iv = woe_iv.head(12)[["feature", "dtype", "n_bins", "missing_pct_train", "iv", "iv_strength"]].rename(
+                columns={
+                    "feature": "Feature",
+                    "dtype": "Type",
+                    "n_bins": "Bins",
+                    "missing_pct_train": "Missing %",
+                    "iv": "IV",
+                    "iv_strength": "Predictive Power",
+                }
+            )
+            st.dataframe(top_iv, width="stretch", hide_index=True)

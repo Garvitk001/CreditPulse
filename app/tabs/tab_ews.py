@@ -65,6 +65,10 @@ def render_tab_ews() -> None:
         ]
     )
 
+    st.markdown(
+        '<div class="cp-note"><strong>Plain-English Summary:</strong> Deterministic red-flag rules spot distressed borrowers early (high card usage jumps, ATM cash withdrawals, overdue external loans, or repeated late EMIs) at <strong>2.21x</strong> normal portfolio default risk.</div>',
+        unsafe_allow_html=True,
+    )
     st.markdown('<div class="cp-section-title">Early-Warning Rule Performance & Eligible Population Coverage</div>', unsafe_allow_html=True)
     scope_choice = st.radio(
         "Rule Summary Scope",
@@ -153,6 +157,7 @@ def render_tab_ews() -> None:
             ].copy()
             ledger["pd_calibrated"] = (ledger["pd_calibrated"] * 100.0).round(2)
             ledger["cc_util_last_3m_max"] = (ledger["cc_util_last_3m_max"] * 100.0).round(1)
+            ledger["risk_grade"] = ledger["risk_grade"].astype(str).str[0]
             ledger = ledger.rename(
                 columns={
                     "SK_ID_CURR": "Customer ID",
@@ -190,7 +195,8 @@ def render_tab_ews() -> None:
             )
 
     with right_roll:
-        st.markdown('<div class="cp-section-title">4x4 Historical DPD Roll-Rate Matrix</div>', unsafe_allow_html=True)
+        st.markdown('<div class="cp-section-title">4x4 Late-Payment Migration Matrix (DPD Roll-Rate)</div>', unsafe_allow_html=True)
+        st.caption("Month (t) -> Month (t+1) transitions across 3.74M card snapshots: shows how many borrowers recover vs. roll into 60+ days overdue.")
         bucket_order = ["0_Current (0 DPD)", "1_1-30 DPD", "2_31-60 DPD", "3_60+ DPD"]
         clean_labels = ["Current (0)", "1-30 DPD", "31-60 DPD", "60+ DPD"]
         piv_pct = roll_rates.pivot(index="from_bucket", columns="to_bucket", values="transition_pct").reindex(
@@ -219,7 +225,7 @@ def render_tab_ews() -> None:
                 showscale=False,
             )
         )
-        plotly_banking_layout(fig_rr, "Month (t) -> Month (t+1) | credit_card_balance.csv", height=360)
+        plotly_banking_layout(fig_rr, "", height=350)
         fig_rr.update_xaxes(title_text="Next Month Bucket (t+1)")
         fig_rr.update_yaxes(title_text="Prior Month Bucket (t)", autorange="reversed", showgrid=False)
         st.plotly_chart(fig_rr, width="stretch")

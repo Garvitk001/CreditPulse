@@ -1,6 +1,8 @@
-"""Tab 4: Individual Customer Underwriting Scorecard & 80/20 Cross-Sell Engine."""
+"""Tab 4: Individual Customer Underwriting Scorecard, Live Scenario Tester & 80/20 Cross-Sell Engine."""
 
 from __future__ import annotations
+
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -10,8 +12,11 @@ import streamlit as st
 from app.data_loader import load_scored_portfolio
 from app.styles import CRIMSON, GREEN, MUTED, NAVY, SLATE, badge_html, grade_tone, plotly_banking_layout
 
+ROOT_DIR = Path(__file__).resolve().parents[2]
+BUNDLE_PATH = ROOT_DIR / "data" / "processed" / "champion_bundle.pkl"
 
-def _customer_triggers(row: pd.Series) -> str:
+
+def _customer_triggers(row: dict | pd.Series) -> str:
     hits = []
     if int(row["ews_r1_bureau_stress"]) == 1:
         hits.append("R1: Bureau Overdue/Stacking")
@@ -30,8 +35,120 @@ def deterministic_treatment_mask(sk_ids: pd.Series, treatment_pct: int = 80) -> 
     return hashed < treatment_pct
 
 
+def _evaluate_custom_scenario(scored: pd.DataFrame) -> dict:
+    """Build a custom applicant scenario and score live (local bundle) or via nearest holdout match (cloud)."""
+    st.markdown('<div class="cp-section-title">Custom Applicant Scenario Inputs (Test Any Condition)</div>', unsafe_allow_html=True)
+    s1, s2, s3, s4 = st.columns(4)
+    with s1:
+        contract_type = st.selectbox("Loan Type", ["Cash loans", "Revolving loans"])
+        income_amt = st.number_input("Annual/Periodic Income (MU)", min_value=20000, max_value=2000000, value=150000, step=10000)
+        credit_amt = st.number_input("Requested Loan (MU)", min_value=30000, max_value=3000000, value=450000, step=25000)
+        annuity_amt = st.number_input("Periodic EMI / Annuity (MU)", min_value=2000, max_value=300000, value=24000, step=1000)
+    with s2:
+        has_bureau = st.checkbox("Has External Bureau File", value=True)
+        ext2 = st.slider("External Bureau Score (EXT_SOURCE_2)", 0.05, 0.85, 0.52, 0.01, disabled=not has_bureau)
+        emp_years = st.slider("Employment Tenure (Years)", 0.0, 35.0, 5.0, 0.5)
+        age_years = st.slider("Applicant Age (Years)", 21, 69, 34, 1)
+    with s3:
+        bur_overdue = st.number_input("External Bureau Overdue (MU)", min_value=0, max_value=500000, value=0, step=5000, disabled=not has_bureau)
+        bur_recent_6m = st.slider("New Bureau Loans (Last 6m)", 0, 8, 0, 1, disabled=not has_bureau)
+        bur_active_ratio = st.slider("Active Bureau Debt Ratio (%)", 0, 120, 35, 5, disabled=not has_bureau) / 100.0
+        inst_dpd_6m = st.slider("Max Prior EMI DPD (Last 6m)", 0, 120, 0, 5)
+    with s4:
+        has_inst = st.checkbox("Has Prior Installment History", value=True)
+        has_card = st.checkbox("Has Prior Credit Card History", value=False)
+        cc_util = st.slider("Recent Card Utilization (%)", 0, 120, 40, 5, disabled=not has_card) / 100.0
+        cc_spike = st.slider("60-Day Card Util Spike (%)", -30, 80, 5, 5, disabled=not has_card) / 100.0
+        cc_atm = st.slider("ATM Cash-Draw Ratio (%)", 0, 80, 0, 5, disabled=not has_card) / 100.0
+
+    r1 = int(has_bureau and (bur_overdue > 0 or (bur_recent_6m >= 3 and bur_active_ratio > 0.70)))
+    r2 = int(has_inst and (inst_dpd_6m > 30))
+    r3 = int(has_card and (cc_util > 0.85 and cc_spike > 0.25))
+    r4 = int(has_card and (cc_atm > 0.30))
+    is_thin = int(not has_bureau)
+
+    payload = {
+        "NAME_CONTRACT_TYPE": contract_type,
+        "NAME_INCOME_TYPE": "Working",
+        "NAME_EDUCATION_TYPE": "Secondary / secondary special",
+        "OCCUPATION_TYPE": "Laborers",
+        "AMT_INCOME_TOTAL": float(income_amt),
+        "AMT_CREDIT": float(credit_amt),
+        "AMT_ANNUITY": float(annuity_amt),
+        "AMT_GOODS_PRICE": float(credit_amt),
+        "age_years": float(age_years),
+        "employed_years_clean": float(emp_years) if emp_years > 0 else np.nan,
+        "is_employed_sentinel": 0 if emp_years > 0 else 1,
+        "annuity_to_income_dti": float(annuity_amt) / max(float(income_amt), 1.0),
+        "credit_to_income_lti": float(credit_amt) / max(float(income_amt), 1.0),
+        "credit_to_annuity_term": float(credit_amt) / max(float(annuity_amt), 1.0),
+        "EXT_SOURCE_1": np.nan,
+        "EXT_SOURCE_2": float(ext2) if has_bureau else np.nan,
+        "EXT_SOURCE_3": float(ext2) if has_bureau else np.nan,
+        "ext_source_mean": float(ext2) if has_bureau else np.nan,
+        "ext_source_min": float(ext2) if has_bureau else np.nan,
+        "ext_source_missing_count": 1 if has_bureau else 3,
+        "has_bureau_record": int(has_bureau),
+        "has_card_history": int(has_card),
+        "has_installment_history": int(has_inst),
+        "is_thin_file": is_thin,
+        "bureau_total_overdue": float(bur_overdue) if has_bureau else np.nan,
+        "bureau_recent_loans_6m": float(bur_recent_6m) if has_bureau else np.nan,
+        "bureau_active_debt_ratio": float(bur_active_ratio) if has_bureau else np.nan,
+        "cc_util_last_3m_max": float(cc_util) if has_card else np.nan,
+        "cc_util_spike_60d": float(cc_spike) if has_card else np.nan,
+        "cc_atm_draw_ratio_3m": float(cc_atm) if has_card else np.nan,
+        "inst_max_dpd_6m": float(inst_dpd_6m) if has_inst else np.nan,
+        "ews_r1_bureau_stress": r1,
+        "ews_r2_inst_slippage": r2,
+        "ews_r3_card_util_spike": r3,
+        "ews_r4_card_atm_draw": r4,
+        "ews_flag_count": r1 + r2 + r3 + r4,
+        "ews_any_flag": int((r1 + r2 + r3 + r4) > 0),
+    }
+
+    # Try live LightGBM + SHAP scoring when local model bundle is available
+    if BUNDLE_PATH.exists():
+        try:
+            from src.models.predict_applicant import score_single_applicant
+
+            live_res = score_single_applicant(payload, bundle_path=BUNDLE_PATH)
+            payload["SK_ID_CURR"] = 999999
+            payload["TARGET"] = -1
+            payload["pd_calibrated"] = live_res["pd_calibrated"]
+            payload["pd_logreg_cal"] = np.nan
+            payload["risk_grade"] = live_res["risk_grade"]
+            payload["top_reason_1"], payload["top_reason_2"], payload["top_reason_3"] = live_res["top_reasons"]
+            payload["top_shap_1"], payload["top_shap_2"], payload["top_shap_3"] = live_res["top_shaps"]
+            payload["_score_source"] = "Live Calibrated LightGBM + SHAP"
+            return payload
+        except ImportError:
+            pass
+
+    # Cloud-safe fallback: find closest real holdout applicant matching scenario constraints
+    cand = scored.copy()
+    sub = cand[(cand["is_thin_file"] == is_thin) & (cand["ews_any_flag"] == payload["ews_any_flag"])]
+    if sub.empty:
+        sub = cand[cand["ews_any_flag"] == payload["ews_any_flag"]]
+    if sub.empty:
+        sub = cand
+
+    dti_dist = np.abs(sub["annuity_to_income_dti"].fillna(0.16) - payload["annuity_to_income_dti"]) * 4.0
+    ext_dist = np.abs(sub["EXT_SOURCE_2"].fillna(0.5) - (float(ext2) if has_bureau else 0.5)) * 3.0
+    cred_dist = np.abs(sub["AMT_CREDIT"] - float(credit_amt)) / 500000.0
+    best_idx = (dti_dist + ext_dist + cred_dist).idxmin()
+    matched = sub.loc[best_idx].to_dict()
+    matched["_score_source"] = f"Nearest Holdout Match (SK_ID_CURR={int(matched['SK_ID_CURR'])})"
+    return matched
+
+
 def render_tab_scorecard() -> None:
     scored = load_scored_portfolio()
+
+    st.markdown(
+        '<div class="cp-note"><strong>Plain-English Summary:</strong> Inspect any real holdout applicant or switch to <strong>Live Scenario Stress-Tester</strong> to test how income, debt load, bureau overdue, or card spikes change risk grade, SHAP denial reasons, and Cross-Sell eligibility.</div>',
+        unsafe_allow_html=True,
+    )
 
     prime_candidates = scored[
         (scored["risk_grade"].str.startswith("A"))
@@ -41,30 +158,30 @@ def render_tab_scorecard() -> None:
     thin_candidates = scored[(scored["is_thin_file"] == 1) & (scored["pd_calibrated"].between(0.08, 0.16))]
     ews_candidates = scored[(scored["ews_flag_count"] >= 2) & (scored["pd_calibrated"] >= 0.18)]
 
-    p1, p2 = st.columns([1.4, 1.0])
-    with p1:
-        lookup_mode = st.radio(
-            "Applicant Lookup Mode",
-            [
-                "Prime Grade A (Cross-Sell Eligible)",
-                "Thin-File Borderline",
-                "Multi-Rule EWS High Risk",
-                "Browse Sample (500 IDs)",
-                "Search Any Holdout ID",
-            ],
-            horizontal=True,
-        )
+    lookup_mode = st.radio(
+        "Applicant Lookup Mode",
+        [
+            "Prime Grade A (Cross-Sell Eligible)",
+            "Thin-File Borderline",
+            "Multi-Rule EWS High Risk",
+            "Browse Sample (500 IDs)",
+            "Search Any Holdout ID",
+            "Live Scenario Stress-Tester",
+        ],
+        horizontal=True,
+    )
 
-    with p2:
+    if lookup_mode == "Live Scenario Stress-Tester":
+        cust = _evaluate_custom_scenario(scored)
+        is_live_custom = True
+    else:
+        is_live_custom = False
         if lookup_mode == "Prime Grade A (Cross-Sell Eligible)" and not prime_candidates.empty:
             selected_id = int(prime_candidates["SK_ID_CURR"].iloc[0])
-            st.caption(f"Preset Active — Prime Grade A (`SK_ID_CURR = {selected_id}`)")
         elif lookup_mode == "Thin-File Borderline" and not thin_candidates.empty:
             selected_id = int(thin_candidates["SK_ID_CURR"].iloc[0])
-            st.caption(f"Preset Active — Thin-File Borderline (`SK_ID_CURR = {selected_id}`)")
         elif lookup_mode == "Multi-Rule EWS High Risk" and not ews_candidates.empty:
             selected_id = int(ews_candidates["SK_ID_CURR"].iloc[0])
-            st.caption(f"Preset Active — Multi-Rule EWS High Risk (`SK_ID_CURR = {selected_id}`)")
         elif lookup_mode == "Browse Sample (500 IDs)":
             sample_ids = scored["SK_ID_CURR"].head(500).tolist()
             selected_id = int(st.selectbox("Select from 500 Holdout IDs", options=sample_ids, index=0))
@@ -79,13 +196,12 @@ def render_tab_scorecard() -> None:
                 )
             )
 
-    matched = scored.loc[scored["SK_ID_CURR"] == selected_id]
-    if matched.empty:
-        fallback_id = int(scored["SK_ID_CURR"].iloc[0])
-        st.warning(f"SK_ID_CURR {selected_id} is not in the Holdout Test cohort (it belongs to Train or Cal-Val). Showing {fallback_id} instead.")
-        matched = scored.loc[scored["SK_ID_CURR"] == fallback_id]
-
-    cust = matched.iloc[0]
+        matched = scored.loc[scored["SK_ID_CURR"] == selected_id]
+        if matched.empty:
+            fallback_id = int(scored["SK_ID_CURR"].iloc[0])
+            st.warning(f"SK_ID_CURR {selected_id} is not in the Holdout Test cohort (it belongs to Train or Cal-Val). Showing {fallback_id} instead.")
+            matched = scored.loc[scored["SK_ID_CURR"] == fallback_id]
+        cust = matched.iloc[0].to_dict()
 
     left_sc, right_xs = st.columns([1.05, 1.0], gap="medium")
 
@@ -96,19 +212,27 @@ def render_tab_scorecard() -> None:
         st.markdown('<div class="cp-section-title">Individual Underwriting Scorecard & Explainability</div>', unsafe_allow_html=True)
 
         pd_cal = float(cust["pd_calibrated"])
-        pd_lr = float(cust["pd_logreg_cal"])
+        pd_lr = cust.get("pd_logreg_cal", np.nan)
+        pd_lr_txt = f"{float(pd_lr)*100:.2f}%" if pd.notna(pd_lr) else "Live Mode"
         grade = str(cust["risk_grade"])
         tone = grade_tone(grade)
-        outcome_txt = "Observed Default (TARGET=1)" if int(cust["TARGET"]) == 1 else "Observed Non-Default (TARGET=0)"
-        outcome_tone = "red" if int(cust["TARGET"]) == 1 else "green"
+
+        if is_live_custom:
+            outcome_txt = str(cust.get("_score_source", "Custom Stress Scenario"))
+            outcome_tone = "slate"
+            id_disp = "CUSTOM SCENARIO"
+        else:
+            outcome_txt = "Observed Default (TARGET=1)" if int(cust["TARGET"]) == 1 else "Observed Non-Default (TARGET=0)"
+            outcome_tone = "red" if int(cust["TARGET"]) == 1 else "green"
+            id_disp = str(int(cust["SK_ID_CURR"]))
 
         st.markdown(
             f"""
             <div class="cp-panel">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
                     <div>
-                        <span style="font-size:0.78rem; color:{MUTED}; font-weight:600;">APPLICANT ID</span><br/>
-                        <span style="font-family:IBM Plex Mono,monospace; font-size:1.15rem; font-weight:700; color:{NAVY};">{int(cust['SK_ID_CURR'])}</span>
+                        <span style="font-size:0.78rem; color:{MUTED}; font-weight:600;">APPLICANT PROFILE</span><br/>
+                        <span style="font-family:IBM Plex Mono,monospace; font-size:1.10rem; font-weight:700; color:{NAVY};">{id_disp}</span>
                     </div>
                     <div style="text-align:right;">
                         {badge_html(grade, tone)} &nbsp; {badge_html(outcome_txt, outcome_tone)}
@@ -116,7 +240,7 @@ def render_tab_scorecard() -> None:
                 </div>
                 <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:0.5rem; border-top:1px solid #E2E8F0; padding-top:0.55rem;">
                     <div><span style="font-size:0.72rem; color:{MUTED};">Calibrated LightGBM PD</span><br/><strong style="font-family:IBM Plex Mono,monospace; font-size:1.05rem; color:{NAVY};">{pd_cal*100:.2f}%</strong></div>
-                    <div><span style="font-size:0.72rem; color:{MUTED};">Challenger LogReg PD</span><br/><strong style="font-family:IBM Plex Mono,monospace; font-size:1.05rem; color:{SLATE};">{pd_lr*100:.2f}%</strong></div>
+                    <div><span style="font-size:0.72rem; color:{MUTED};">Challenger LogReg PD</span><br/><strong style="font-family:IBM Plex Mono,monospace; font-size:1.05rem; color:{SLATE};">{pd_lr_txt}</strong></div>
                     <div><span style="font-size:0.72rem; color:{MUTED};">Requested Credit</span><br/><strong style="font-family:IBM Plex Mono,monospace; font-size:1.05rem; color:{NAVY};">{cust['AMT_CREDIT']:,.0f} MU</strong></div>
                 </div>
             </div>
@@ -141,7 +265,7 @@ def render_tab_scorecard() -> None:
         profile_tbl = pd.DataFrame(
             [
                 {"Attribute": "Contract / Income Type", "Observed Value": f"{cust['NAME_CONTRACT_TYPE']} | {cust['NAME_INCOME_TYPE']}"},
-                {"Attribute": "Annual/Periodic Income & DTI", "Observed Value": f"{cust['AMT_INCOME_TOTAL']:,.0f} MU | DTI {dti_str}"},
+                {"Attribute": "Income & Debt-to-Income (DTI)", "Observed Value": f"{cust['AMT_INCOME_TOTAL']:,.0f} MU | DTI {dti_str}"},
                 {"Attribute": "External Score 2 / Bureau Overdue", "Observed Value": f"{ext2_str} | Overdue: {ovd_str}"},
                 {"Attribute": "Recent Card Util / Max EMI DPD 6m", "Observed Value": f"{cc_str} | DPD 6m: {dpd_str}"},
                 {"Attribute": "Early-Warning Triggers", "Observed Value": _customer_triggers(cust)},
@@ -149,6 +273,8 @@ def render_tab_scorecard() -> None:
         )
         st.dataframe(profile_tbl, width="stretch", hide_index=True)
 
+        st.markdown('<div class="cp-section-title">Top-3 SHAP Risk Drivers (Why This Score Was Assigned)</div>', unsafe_allow_html=True)
+        st.caption("Red = pushes default risk upward (adverse action driver); Green = protective factor reducing default risk.")
         shap_labels = [str(cust["top_reason_1"]), str(cust["top_reason_2"]), str(cust["top_reason_3"])]
         shap_vals = [float(cust["top_shap_1"]), float(cust["top_shap_2"]), float(cust["top_shap_3"])]
         fig_sh = go.Figure(
@@ -159,9 +285,9 @@ def render_tab_scorecard() -> None:
                 marker_color=[CRIMSON if v > 0 else GREEN for v in shap_vals[::-1]],
             )
         )
-        plotly_banking_layout(fig_sh, "Top-3 SHAP Risk Drivers (Log-Odds Impact)", height=240)
-        fig_sh.update_layout(margin=dict(l=12, r=20, t=38, b=32))
-        fig_sh.update_xaxes(title_text="SHAP Contribution (+ increases default risk)")
+        plotly_banking_layout(fig_sh, "", height=225)
+        fig_sh.update_layout(margin=dict(l=12, r=20, t=18, b=34))
+        fig_sh.update_xaxes(title_text="SHAP Log-Odds Impact")
         st.plotly_chart(fig_sh, width="stretch")
 
     # ------------------------------------------------------------------
@@ -209,7 +335,6 @@ def render_tab_scorecard() -> None:
         pool_df = scored.loc[
             pool_mask, ["SK_ID_CURR", "pd_calibrated", "risk_grade", "AMT_CREDIT", "AMT_INCOME_TOTAL", "TARGET"]
         ].copy()
-        # Cap cross-sell offer ticket at min(AMT_CREDIT, 2.5 x Income) for realistic personal-loan sizing
         pool_df["offer_ticket_mu"] = np.minimum(pool_df["AMT_CREDIT"], 2.5 * pool_df["AMT_INCOME_TOTAL"])
         is_treatment = deterministic_treatment_mask(pool_df["SK_ID_CURR"], treatment_pct=80)
         pool_df["campaign_arm"] = np.where(is_treatment, "Treatment_80pct", "Control_20pct")
@@ -236,7 +361,6 @@ def render_tab_scorecard() -> None:
             unsafe_allow_html=True,
         )
 
-        # Row-accurate sensitivity on 80% Treatment arm (avoids Cov(PD, EAD) approximation error)
         st.markdown('<div class="cp-section-title">Assumed Take-Up Scenario Sensitivity (No Fake Uplift Claimed)</div>', unsafe_allow_html=True)
         st.caption("Home Credit has no historical offer-response labels. Uses exact row-level PD and income-capped offer ticket (min(Credit, 2.5x Income)) on the 80% Treatment arm.")
         treat_df = pool_df[is_treatment]
