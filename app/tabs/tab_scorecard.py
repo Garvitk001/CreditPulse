@@ -159,12 +159,11 @@ def render_tab_scorecard() -> None:
     m_col, d_col = st.columns([1.2, 1.0])
     with m_col:
         lookup_mode = st.selectbox(
-            "Choose Customer or Test Mode",
+            "Choose Customer Group or Test Mode",
             [
-                "Prime Safe Customer (Cross-Sell Eligible)",
-                "New-to-Credit Customer (Thin-File)",
-                "High-Risk Flagged Customer",
-                "Browse Sample (500 IDs)",
+                "Prime Safe Customers (Cross-Sell Eligible)",
+                "New-to-Credit Customers (Thin-File)",
+                "High-Risk Flagged Customers",
                 "Search Any Customer ID",
                 "Test Custom Scenario",
             ],
@@ -178,22 +177,19 @@ def render_tab_scorecard() -> None:
     else:
         is_live_custom = False
         with d_col:
-            if lookup_mode == "Prime Safe Customer (Cross-Sell Eligible)" and not prime_candidates.empty:
-                selected_id = int(prime_candidates["SK_ID_CURR"].iloc[0])
-                st.text_input("Selected Customer ID", value=str(selected_id), disabled=True)
-            elif lookup_mode == "New-to-Credit Customer (Thin-File)" and not thin_candidates.empty:
-                selected_id = int(thin_candidates["SK_ID_CURR"].iloc[0])
-                st.text_input("Selected Customer ID", value=str(selected_id), disabled=True)
-            elif lookup_mode == "High-Risk Flagged Customer" and not ews_candidates.empty:
-                selected_id = int(ews_candidates["SK_ID_CURR"].iloc[0])
-                st.text_input("Selected Customer ID", value=str(selected_id), disabled=True)
-            elif lookup_mode == "Browse Sample (500 IDs)":
-                sample_ids = scored["SK_ID_CURR"].head(500).tolist()
-                selected_id = int(st.selectbox("Pick Customer ID", options=sample_ids, index=0))
+            if lookup_mode == "Prime Safe Customers (Cross-Sell Eligible)" and not prime_candidates.empty:
+                opts = prime_candidates["SK_ID_CURR"].head(100).tolist()
+                selected_id = int(st.selectbox("Pick Customer ID (Top 100 Prime)", options=opts, index=0))
+            elif lookup_mode == "New-to-Credit Customers (Thin-File)" and not thin_candidates.empty:
+                opts = thin_candidates["SK_ID_CURR"].head(100).tolist()
+                selected_id = int(st.selectbox("Pick Customer ID (Top 100 Thin-File)", options=opts, index=0))
+            elif lookup_mode == "High-Risk Flagged Customers" and not ews_candidates.empty:
+                opts = ews_candidates["SK_ID_CURR"].head(100).tolist()
+                selected_id = int(st.selectbox("Pick Customer ID (Top 100 Flagged)", options=opts, index=0))
             else:
                 selected_id = int(
                     st.number_input(
-                        "Enter Customer ID",
+                        "Enter Any Holdout Customer ID",
                         min_value=int(scored["SK_ID_CURR"].min()),
                         max_value=int(scored["SK_ID_CURR"].max()),
                         value=int(scored["SK_ID_CURR"].iloc[0]),
