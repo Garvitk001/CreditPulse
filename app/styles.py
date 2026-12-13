@@ -1,4 +1,4 @@
-"""Executive FinTech UI design system: elevated cards, restrained palette, clean typography."""
+"""Executive FinTech UI design system with Light & Night institutional risk terminal modes."""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ import plotly.graph_objects as go
 import streamlit as st
 
 NAVY = "#0B1F3A"
-ACCENT = "#1E40AF"
 SLATE = "#334155"
 MUTED = "#64748B"
 BORDER = "#E2E8F0"
@@ -21,8 +20,92 @@ CRIMSON = "#B91C1C"
 PLOTLY_CONFIG = {"displayModeBar": False, "responsive": True}
 
 
-def apply_institutional_theme() -> None:
-    """Apply clean, modern FinTech SaaS CSS (Stripe/Mercury/RazorpayX style, zero AI tropes)."""
+def is_night_mode() -> bool:
+    return bool(st.session_state.get("cp_night_mode", False))
+
+
+def get_palette(dark: bool | None = None) -> dict[str, str]:
+    """Return theme-aware colors so charts, cards, and text stay crisp in both Light & Night modes."""
+    if dark is None:
+        dark = is_night_mode()
+    if dark:
+        return {
+            "canvas": "#0B1120",
+            "card": "#111827",
+            "sub_card": "#182234",
+            "border": "#263348",
+            "grid": "#1E293B",
+            "text": "#F1F5F9",
+            "slate": "#CBD5E1",
+            "muted": "#94A3B8",
+            "primary": "#60A5FA",
+            "secondary": "#94A3B8",
+            "green": "#4ADE80",
+            "amber": "#FBBF24",
+            "crimson": "#F87171",
+            "heat_low": "#1E293B",
+            "heat_mid": "#475569",
+            "heat_high": "#DC2626",
+            "fill_area": "rgba(96, 165, 250, 0.12)",
+            "tab_rail": "#162032",
+            "btn_bg": "#1D4ED8",
+            "btn_hover": "#2563EB",
+            "logo_bg": "#1E3A5F",
+        }
+    return {
+        "canvas": "#F4F6F9",
+        "card": "#FFFFFF",
+        "sub_card": "#F8FAFC",
+        "border": "#E2E8F0",
+        "grid": "#F1F5F9",
+        "text": "#0F172A",
+        "slate": "#334155",
+        "muted": "#64748B",
+        "primary": "#0B1F3A",
+        "secondary": "#334155",
+        "green": "#15803D",
+        "amber": "#B45309",
+        "crimson": "#B91C1C",
+        "heat_low": "#F8FAFC",
+        "heat_mid": "#CBD5E1",
+        "heat_high": "#B91C1C",
+        "fill_area": "rgba(11, 31, 58, 0.06)",
+        "tab_rail": "#E9EEF5",
+        "btn_bg": "#0B1F3A",
+        "btn_hover": "#16335C",
+        "logo_bg": "#0B1F3A",
+    }
+
+
+def apply_institutional_theme(dark: bool = False) -> None:
+    """Apply clean institutional banking CSS supporting Light and Night modes."""
+    p = get_palette(dark)
+    dark_widget_css = ""
+    if dark:
+        dark_widget_css = f"""
+        label, .stMarkdown, .stMarkdown p, .stMarkdown li, .stCaption, p, span,
+        div[data-testid="stWidgetLabel"] label, div[data-testid="stCaptionContainer"] {{
+            color: {p['text']} !important;
+        }}
+        div[data-baseweb="select"] > div,
+        div[data-baseweb="input"] > div,
+        .stNumberInput input, .stTextInput input {{
+            background-color: {p['sub_card']} !important;
+            color: {p['text']} !important;
+            border-color: {p['border']} !important;
+        }}
+        ul[data-baseweb="menu"] {{
+            background-color: {p['card']} !important;
+            color: {p['text']} !important;
+            border: 1px solid {p['border']} !important;
+        }}
+        div[data-testid="stExpander"] {{
+            background-color: {p['card']} !important;
+            border: 1px solid {p['border']} !important;
+            border-radius: 8px !important;
+        }}
+        """
+
     st.markdown(
         f"""
         <style>
@@ -30,32 +113,30 @@ def apply_institutional_theme() -> None:
 
         html, body, [class*="css"] {{
             font-family: 'IBM Plex Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
-            color: #0F172A;
+            color: {p['text']};
         }}
         .stApp {{
-            background-color: {BG_CANVAS};
+            background-color: {p['canvas']};
         }}
-        /* Hide default Streamlit chrome clutter while keeping layout clean */
         #MainMenu {{ visibility: hidden; }}
         footer {{ visibility: hidden; }}
         header[data-testid="stHeader"] {{
-            background: rgba(244, 246, 249, 0.85);
-            backdrop-filter: blur(6px);
+            background: transparent;
         }}
         .block-container {{
-            padding-top: 2.8rem;
+            padding-top: 2.6rem;
             padding-bottom: 2.5rem;
             max-width: 1340px;
         }}
 
         /* Masthead */
         .cp-masthead {{
-            background: {BG_CARD};
-            border: 1px solid {BORDER};
+            background: {p['card']};
+            border: 1px solid {p['border']};
             border-radius: 10px;
-            padding: 0.9rem 1.25rem;
-            margin-bottom: 0.95rem;
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+            padding: 0.85rem 1.2rem;
+            margin-bottom: 0.9rem;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
             display: flex;
             flex-wrap: wrap;
             justify-content: space-between;
@@ -71,7 +152,7 @@ def apply_institutional_theme() -> None:
             width: 34px;
             height: 34px;
             border-radius: 8px;
-            background: {NAVY};
+            background: {p['logo_bg']};
             display: flex;
             align-items: center;
             justify-content: center;
@@ -81,12 +162,12 @@ def apply_institutional_theme() -> None:
             font-size: 1.12rem;
             font-weight: 700;
             letter-spacing: -0.01em;
-            color: {NAVY};
+            color: {p['text']};
             line-height: 1.1;
         }}
         .cp-subtitle {{
             font-size: 0.79rem;
-            color: {MUTED};
+            color: {p['muted']};
             font-weight: 500;
             margin-top: 2px;
         }}
@@ -97,20 +178,20 @@ def apply_institutional_theme() -> None:
             align-items: center;
         }}
         .cp-meta-pill {{
-            background: #F8FAFC;
-            border: 1px solid {BORDER};
+            background: {p['sub_card']};
+            border: 1px solid {p['border']};
             border-radius: 6px;
             padding: 0.28rem 0.65rem;
             font-size: 0.74rem;
             font-weight: 600;
-            color: {SLATE};
+            color: {p['slate']};
             font-variant-numeric: tabular-nums;
         }}
 
-        /* Clean segmented navigation tabs */
+        /* Segmented navigation tabs */
         .stTabs [data-baseweb="tab-list"] {{
             gap: 6px;
-            background: #E9EEF5;
+            background: {p['tab_rail']};
             padding: 4px;
             border-radius: 9px;
             border-bottom: none;
@@ -121,15 +202,15 @@ def apply_institutional_theme() -> None:
             padding: 0 16px;
             border-radius: 6px;
             background: transparent;
-            color: {SLATE};
+            color: {p['slate']};
             font-size: 0.84rem;
             font-weight: 600;
             border: none;
         }}
         .stTabs [aria-selected="true"] {{
-            background-color: {BG_CARD};
-            color: {NAVY};
-            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+            background-color: {p['card']};
+            color: {p['primary']};
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
             border: none;
         }}
         .stTabs [data-baseweb="tab-highlight"] {{
@@ -149,11 +230,11 @@ def apply_institutional_theme() -> None:
             }}
         }}
         .cp-kpi-card {{
-            background: {BG_CARD};
-            border: 1px solid {BORDER};
+            background: {p['card']};
+            border: 1px solid {p['border']};
             border-radius: 10px;
             padding: 0.85rem 1rem;
-            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
         }}
         .cp-kpi-top {{
             display: flex;
@@ -164,7 +245,7 @@ def apply_institutional_theme() -> None:
         .cp-kpi-label {{
             font-size: 0.74rem;
             font-weight: 600;
-            color: {MUTED};
+            color: {p['muted']};
         }}
         .cp-kpi-tag {{
             font-size: 0.67rem;
@@ -173,45 +254,44 @@ def apply_institutional_theme() -> None:
             border-radius: 4px;
             font-variant-numeric: tabular-nums;
         }}
-        .cp-tag-neutral {{ background: #F1F5F9; color: {SLATE}; }}
-        .cp-tag-green   {{ background: #DCFCE7; color: {GREEN}; }}
-        .cp-tag-amber   {{ background: #FEF3C7; color: {AMBER}; }}
-        .cp-tag-red     {{ background: #FEE2E2; color: {CRIMSON}; }}
+        .cp-tag-neutral {{ background: {p['sub_card']}; color: {p['slate']}; border: 1px solid {p['border']}; }}
+        .cp-tag-green   {{ background: rgba(21, 128, 61, 0.14); color: {p['green']}; }}
+        .cp-tag-amber   {{ background: rgba(180, 83, 9, 0.16); color: {p['amber']}; }}
+        .cp-tag-red     {{ background: rgba(185, 28, 28, 0.16); color: {p['crimson']}; }}
 
         .cp-kpi-value {{
             font-family: 'IBM Plex Mono', 'Consolas', monospace;
             font-size: 1.38rem;
             font-weight: 700;
-            color: {NAVY};
+            color: {p['text']};
             font-variant-numeric: tabular-nums;
             line-height: 1.2;
         }}
         .cp-kpi-sub {{
             font-size: 0.74rem;
-            color: {SLATE};
+            color: {p['muted']};
             margin-top: 0.25rem;
             font-variant-numeric: tabular-nums;
         }}
 
-        /* Card containers for Streamlit border=True */
+        /* Card containers */
         div[data-testid="stVerticalBlockBorderWrapper"] {{
-            background-color: {BG_CARD};
-            border: 1px solid {BORDER} !important;
+            background-color: {p['card']};
+            border: 1px solid {p['border']} !important;
             border-radius: 10px !important;
             padding: 0.35rem 0.55rem !important;
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
         }}
 
-        /* Typography inside cards */
         .cp-card-title {{
             font-size: 0.92rem;
             font-weight: 700;
-            color: {NAVY};
+            color: {p['text']};
             margin-bottom: 0.1rem;
         }}
         .cp-card-sub {{
             font-size: 0.77rem;
-            color: {MUTED};
+            color: {p['muted']};
             margin-bottom: 0.45rem;
         }}
 
@@ -226,34 +306,33 @@ def apply_institutional_theme() -> None:
             align-items: center;
         }}
         .cp-decision-ok {{
-            background: #F0FDF4;
-            border-color: #BBF7D0;
-            color: {GREEN};
+            background: rgba(21, 128, 61, 0.10);
+            border-color: rgba(21, 128, 61, 0.35);
+            color: {p['green']};
         }}
         .cp-decision-warn {{
-            background: #FFFBEB;
-            border-color: #FDE68A;
-            color: {AMBER};
+            background: rgba(180, 83, 9, 0.10);
+            border-color: rgba(180, 83, 9, 0.35);
+            color: {p['amber']};
         }}
         .cp-decision-bad {{
-            background: #FEF2F2;
-            border-color: #FECACA;
-            color: {CRIMSON};
+            background: rgba(185, 28, 28, 0.10);
+            border-color: rgba(185, 28, 28, 0.35);
+            color: {p['crimson']};
         }}
 
-        /* Buttons */
         .stButton > button, .stDownloadButton > button {{
             border-radius: 7px;
-            border: 1px solid {NAVY};
-            background-color: {NAVY};
+            border: 1px solid {p['btn_bg']};
+            background-color: {p['btn_bg']};
             color: #FFFFFF;
             font-weight: 600;
             font-size: 0.80rem;
             padding: 0.42rem 0.95rem;
         }}
         .stButton > button:hover, .stDownloadButton > button:hover {{
-            background-color: #16335C;
-            border-color: #16335C;
+            background-color: {p['btn_hover']};
+            border-color: {p['btn_hover']};
             color: #FFFFFF;
         }}
 
@@ -265,10 +344,12 @@ def apply_institutional_theme() -> None:
             font-weight: 600;
             font-variant-numeric: tabular-nums;
         }}
-        .cp-badge-green {{ background: #DCFCE7; color: {GREEN}; }}
-        .cp-badge-amber {{ background: #FEF3C7; color: {AMBER}; }}
-        .cp-badge-red   {{ background: #FEE2E2; color: {CRIMSON}; }}
-        .cp-badge-slate {{ background: #F1F5F9; color: {SLATE}; }}
+        .cp-badge-green {{ background: rgba(21, 128, 61, 0.15); color: {p['green']}; }}
+        .cp-badge-amber {{ background: rgba(180, 83, 9, 0.16); color: {p['amber']}; }}
+        .cp-badge-red   {{ background: rgba(185, 28, 28, 0.16); color: {p['crimson']}; }}
+        .cp-badge-slate {{ background: {p['sub_card']}; color: {p['slate']}; border: 1px solid {p['border']}; }}
+
+        {dark_widget_css}
         </style>
         """,
         unsafe_allow_html=True,
@@ -321,24 +402,25 @@ def grade_tone(risk_grade: str) -> str:
 
 
 def plotly_banking_layout(fig: go.Figure, title_or_height: int | str = 300, height: int | None = None) -> go.Figure:
-    """Apply crisp FinTech styling with clean grids and zero legend overlap."""
+    """Apply crisp Light/Night FinTech styling with zero legend overlap."""
+    p = get_palette()
     resolved_height = height if height is not None else (title_or_height if isinstance(title_or_height, int) else 300)
     fig.update_layout(
         height=resolved_height,
         margin=dict(l=44, r=16, t=34, b=36),
-        paper_bgcolor=BG_CARD,
-        plot_bgcolor=BG_CARD,
-        font=dict(family="IBM Plex Sans, Segoe UI, Helvetica Neue, sans-serif", size=11, color="#334155"),
+        paper_bgcolor=p["card"],
+        plot_bgcolor=p["card"],
+        font=dict(family="IBM Plex Sans, Segoe UI, Helvetica Neue, sans-serif", size=11, color=p["slate"]),
         legend=dict(
             orientation="h",
             yanchor="bottom",
             y=1.02,
             xanchor="left",
             x=0.0,
-            font=dict(size=11),
+            font=dict(size=11, color=p["text"]),
         ),
-        xaxis=dict(showgrid=False, linecolor=BORDER, tickfont=dict(size=10)),
-        yaxis=dict(showgrid=True, gridcolor=GRID, linecolor=BORDER, tickfont=dict(size=10), zeroline=False),
-        hoverlabel=dict(bgcolor=NAVY, font_size=11, font_color="#FFFFFF"),
+        xaxis=dict(showgrid=False, linecolor=p["border"], tickfont=dict(size=10, color=p["muted"])),
+        yaxis=dict(showgrid=True, gridcolor=p["grid"], linecolor=p["border"], tickfont=dict(size=10, color=p["muted"]), zeroline=False),
+        hoverlabel=dict(bgcolor=p["primary"], font_size=11, font_color="#0F172A" if is_night_mode() else "#FFFFFF"),
     )
     return fig

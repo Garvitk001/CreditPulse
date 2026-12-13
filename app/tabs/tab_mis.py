@@ -8,10 +8,11 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from app.data_loader import load_model_metrics, load_scored_portfolio, load_table, load_warehouse_audit
-from app.styles import CRIMSON, NAVY, PLOTLY_CONFIG, SLATE, card_header, plotly_banking_layout, render_kpi_strip
+from app.styles import PLOTLY_CONFIG, card_header, get_palette, plotly_banking_layout, render_kpi_strip
 
 
 def render_tab_mis() -> None:
+    p = get_palette()
     scored = load_scored_portfolio()
     metrics = load_model_metrics()
     audit = load_warehouse_audit()
@@ -108,7 +109,7 @@ def render_tab_mis() -> None:
                     text=text_labels,
                     texttemplate="%{text}",
                     textfont=dict(size=10),
-                    colorscale=[[0.0, "#F8FAFC"], [0.5, "#CBD5E1"], [1.0, "#B91C1C"]],
+                    colorscale=[[0.0, p["heat_low"]], [0.5, p["heat_mid"]], [1.0, p["heat_high"]]],
                     hoverongaps=False,
                     showscale=False,
                 )
@@ -127,7 +128,7 @@ def render_tab_mis() -> None:
                     x=[f"D{d}" for d in deciles["decile"]],
                     y=deciles["actual_bad_rate_pct"],
                     name="Actual Default %",
-                    marker_color=NAVY,
+                    marker_color=p["primary"],
                     marker_cornerradius=4,
                     opacity=0.90,
                 )
@@ -138,8 +139,8 @@ def render_tab_mis() -> None:
                     y=deciles["mean_pred_pd_pct"],
                     name="Model Predicted %",
                     mode="lines+markers",
-                    line=dict(color=CRIMSON, width=2.4),
-                    marker=dict(size=7, color=CRIMSON, line=dict(width=1.5, color="#FFFFFF")),
+                    line=dict(color=p["crimson"], width=2.4),
+                    marker=dict(size=7, color=p["crimson"], line=dict(width=1.5, color=p["card"])),
                 )
             )
             plotly_banking_layout(fig_dec, height=300)
@@ -163,8 +164,8 @@ def render_tab_mis() -> None:
             short_labels = ["0-30%", "30-60%", "60-85%", ">85%", "Inactive", "No Card"]
             fig_cc = go.Figure()
             for seg_name, disp_name, bar_color in [
-                ("Thick-File", "Has Credit File", SLATE),
-                ("Thin-File", "New to Credit (Thin-File)", CRIMSON),
+                ("Thick-File", "Has Credit File", p["secondary"]),
+                ("Thin-File", "New to Credit (Thin-File)", p["crimson"]),
             ]:
                 sub = cc_seg[cc_seg["dim_2"] == seg_name].set_index("dim_1").reindex(bucket_order)
                 fig_cc.add_trace(

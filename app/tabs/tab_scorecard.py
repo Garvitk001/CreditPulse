@@ -11,7 +11,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from app.data_loader import load_scored_portfolio
-from app.styles import CRIMSON, GREEN, MUTED, NAVY, PLOTLY_CONFIG, SLATE, badge_html, card_header, grade_tone, plotly_banking_layout
+from app.styles import PLOTLY_CONFIG, badge_html, card_header, get_palette, grade_tone, plotly_banking_layout
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 BUNDLE_PATH = ROOT_DIR / "data" / "processed" / "champion_bundle.pkl"
@@ -147,6 +147,7 @@ def _evaluate_custom_scenario(scored: pd.DataFrame) -> dict:
 
 
 def render_tab_scorecard() -> None:
+    p = get_palette()
     scored = load_scored_portfolio()
 
     prime_candidates = scored[
@@ -242,10 +243,10 @@ def render_tab_scorecard() -> None:
                     </div>
                     <div>{badge_html(grade, tone)} &nbsp; {badge_html(outcome_txt, outcome_tone)}</div>
                 </div>
-                <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:0.5rem; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; padding:0.65rem 0.85rem; margin-bottom:0.65rem;">
-                    <div><span style="font-size:0.72rem; color:{MUTED};">Default Risk (PD)</span><br/><strong style="font-family:'IBM Plex Mono',Consolas,monospace; font-size:1.12rem; color:{NAVY};">{pd_cal*100:.2f}%</strong></div>
-                    <div><span style="font-size:0.72rem; color:{MUTED};">Baseline Score</span><br/><strong style="font-family:'IBM Plex Mono',Consolas,monospace; font-size:1.12rem; color:{SLATE};">{pd_lr_txt}</strong></div>
-                    <div><span style="font-size:0.72rem; color:{MUTED};">Loan Requested</span><br/><strong style="font-family:'IBM Plex Mono',Consolas,monospace; font-size:1.12rem; color:{NAVY};">{cust['AMT_CREDIT']:,.0f}</strong></div>
+                <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:0.5rem; background:{p['sub_card']}; border:1px solid {p['border']}; border-radius:8px; padding:0.65rem 0.85rem; margin-bottom:0.65rem;">
+                    <div><span style="font-size:0.72rem; color:{p['muted']};">Default Risk (PD)</span><br/><strong style="font-family:'IBM Plex Mono',Consolas,monospace; font-size:1.12rem; color:{p['text']};">{pd_cal*100:.2f}%</strong></div>
+                    <div><span style="font-size:0.72rem; color:{p['muted']};">Baseline Score</span><br/><strong style="font-family:'IBM Plex Mono',Consolas,monospace; font-size:1.12rem; color:{p['slate']};">{pd_lr_txt}</strong></div>
+                    <div><span style="font-size:0.72rem; color:{p['muted']};">Loan Requested</span><br/><strong style="font-family:'IBM Plex Mono',Consolas,monospace; font-size:1.12rem; color:{p['text']};">{cust['AMT_CREDIT']:,.0f}</strong></div>
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -288,7 +289,7 @@ def render_tab_scorecard() -> None:
                     y=shap_labels[::-1],
                     x=shap_vals[::-1],
                     orientation="h",
-                    marker_color=[CRIMSON if v > 0 else GREEN for v in shap_vals[::-1]],
+                    marker_color=[p["crimson"] if v > 0 else p["green"] for v in shap_vals[::-1]],
                     marker_cornerradius=3,
                 )
             )
@@ -356,9 +357,9 @@ def render_tab_scorecard() -> None:
 
             st.markdown(
                 f"""
-                <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; padding:0.7rem 0.85rem; margin-bottom:0.7rem;">
-                    <div style="font-size:0.74rem; font-weight:700; color:{NAVY}; margin-bottom:0.25rem;">ELIGIBLE POOL (80% OFFER / 20% CONTROL)</div>
-                    <div style="font-size:0.82rem; color:{SLATE}; font-variant-numeric:tabular-nums;">
+                <div style="background:{p['sub_card']}; border:1px solid {p['border']}; border-radius:8px; padding:0.7rem 0.85rem; margin-bottom:0.7rem;">
+                    <div style="font-size:0.74rem; font-weight:700; color:{p['text']}; margin-bottom:0.25rem;">ELIGIBLE POOL (80% OFFER / 20% CONTROL)</div>
+                    <div style="font-size:0.82rem; color:{p['slate']}; font-variant-numeric:tabular-nums;">
                         Qualified: <strong>{n_pool:,}</strong> ({100.0*n_pool/len(scored):.1f}%) &middot;
                         Offer (80%): <strong>{n_treat:,}</strong> &middot;
                         Control (20%): <strong>{n_ctrl:,}</strong><br/>

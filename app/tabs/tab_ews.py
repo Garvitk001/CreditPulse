@@ -7,7 +7,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from app.data_loader import load_scored_portfolio, load_table
-from app.styles import NAVY, PLOTLY_CONFIG, card_header, plotly_banking_layout, render_kpi_strip
+from app.styles import PLOTLY_CONFIG, card_header, get_palette, plotly_banking_layout, render_kpi_strip
 
 
 def _build_trigger_label(df: pd.DataFrame) -> pd.Series:
@@ -24,6 +24,7 @@ def _build_trigger_label(df: pd.DataFrame) -> pd.Series:
 
 
 def render_tab_ews() -> None:
+    p = get_palette()
     scored = load_scored_portfolio().copy()
     ews_test = load_table("ews_rule_summary_test")
     ews_full = load_table("ews_rule_summary")
@@ -231,7 +232,7 @@ def render_tab_ews() -> None:
                     text=txt,
                     texttemplate="%{text}",
                     textfont=dict(size=10),
-                    colorscale=[[0.0, "#F8FAFC"], [0.45, "#CBD5E1"], [1.0, NAVY]],
+                    colorscale=[[0.0, p["heat_low"]], [0.45, p["heat_mid"]], [1.0, p["primary"]]],
                     showscale=False,
                 )
             )

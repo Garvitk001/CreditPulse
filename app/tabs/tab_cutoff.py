@@ -8,7 +8,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from app.data_loader import load_scored_portfolio
-from app.styles import AMBER, CRIMSON, GREEN, NAVY, PLOTLY_CONFIG, SLATE, card_header, plotly_banking_layout, render_kpi_strip
+from app.styles import PLOTLY_CONFIG, card_header, get_palette, plotly_banking_layout, render_kpi_strip
 import src.economics.simulator as _sim
 
 importlib.reload(_sim)
@@ -18,6 +18,7 @@ simulate_cutoff_curve = _sim.simulate_cutoff_curve
 
 
 def render_tab_cutoff() -> None:
+    p = get_palette()
     scored = load_scored_portfolio()
 
     with st.container(border=True):
@@ -150,9 +151,9 @@ def render_tab_cutoff() -> None:
                     y=curve_df["net_expected_profit"] / 1e6,
                     mode="lines",
                     name="Model Expected Profit (M)",
-                    line=dict(color=NAVY, width=2.6),
+                    line=dict(color=p["primary"], width=2.6),
                     fill="tozeroy",
-                    fillcolor="rgba(11, 31, 58, 0.06)",
+                    fillcolor=p["fill_area"],
                 )
             )
             fig_prof.add_trace(
@@ -161,12 +162,12 @@ def render_tab_cutoff() -> None:
                     y=curve_df["realized_net_profit"] / 1e6,
                     mode="lines",
                     name="Actual Backtest Profit (M)",
-                    line=dict(color=GREEN, width=2.2, dash="dot"),
+                    line=dict(color=p["green"], width=2.2, dash="dot"),
                 )
             )
-            fig_prof.add_vline(x=optimal["cutoff"] * 100.0, line_dash="dash", line_color=GREEN)
-            fig_prof.add_vline(x=optimal["breakeven_pd"] * 100.0, line_dash="dot", line_color=AMBER)
-            fig_prof.add_vline(x=pd_cutoff_pct, line_dash="solid", line_color=CRIMSON)
+            fig_prof.add_vline(x=optimal["cutoff"] * 100.0, line_dash="dash", line_color=p["green"])
+            fig_prof.add_vline(x=optimal["breakeven_pd"] * 100.0, line_dash="dot", line_color=p["amber"])
+            fig_prof.add_vline(x=pd_cutoff_pct, line_dash="solid", line_color=p["crimson"])
             plotly_banking_layout(fig_prof, height=320)
             fig_prof.update_xaxes(title_text="Max Risk Allowed (%)")
             fig_prof.update_yaxes(title_text="Net Profit (Million)")
@@ -181,7 +182,7 @@ def render_tab_cutoff() -> None:
                     x=curve_df["cutoff"] * 100.0,
                     y=curve_df["approval_rate_pct"],
                     name="Approved %",
-                    line=dict(color=NAVY, width=2.4),
+                    line=dict(color=p["primary"], width=2.4),
                 )
             )
             fig_tr.add_trace(
@@ -189,14 +190,14 @@ def render_tab_cutoff() -> None:
                     x=curve_df["cutoff"] * 100.0,
                     y=curve_df["approved_bad_rate_pct"],
                     name="Approved Default %",
-                    line=dict(color=CRIMSON, width=2.4),
+                    line=dict(color=p["crimson"], width=2.4),
                     yaxis="y2",
                 )
             )
-            fig_tr.add_vline(x=pd_cutoff_pct, line_dash="solid", line_color=SLATE, opacity=0.7)
+            fig_tr.add_vline(x=pd_cutoff_pct, line_dash="solid", line_color=p["secondary"], opacity=0.7)
             plotly_banking_layout(fig_tr, height=320)
             fig_tr.update_layout(
-                yaxis=dict(title="Approved %", showgrid=True, gridcolor="#F1F5F9"),
+                yaxis=dict(title="Approved %", showgrid=True, gridcolor=p["grid"]),
                 yaxis2=dict(title="Approved Default %", overlaying="y", side="right", showgrid=False),
             )
             fig_tr.update_xaxes(title_text="Max Risk Allowed (%)")

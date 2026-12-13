@@ -14,12 +14,13 @@ if str(ROOT_DIR) not in sys.path:
 
 import app.data_loader as _data_loader
 import app.styles as _styles
+import app.tabs.tab_audit as _tab_audit
 import app.tabs.tab_cutoff as _tab_cutoff
 import app.tabs.tab_ews as _tab_ews
 import app.tabs.tab_mis as _tab_mis
 import app.tabs.tab_scorecard as _tab_scorecard
 
-for _mod in (_styles, _data_loader, _tab_mis, _tab_ews, _tab_cutoff, _tab_scorecard):
+for _mod in (_styles, _data_loader, _tab_mis, _tab_ews, _tab_cutoff, _tab_scorecard, _tab_audit):
     importlib.reload(_mod)
 
 LOGO_SVG = """
@@ -35,7 +36,13 @@ def main() -> None:
         layout="wide",
         initial_sidebar_state="collapsed",
     )
-    _styles.apply_institutional_theme()
+
+    # Top utility row for Night Mode switch
+    _, toggle_col = st.columns([6.0, 1.0])
+    with toggle_col:
+        dark_mode = st.toggle("Night Mode", value=False, key="cp_night_mode")
+
+    _styles.apply_institutional_theme(dark=dark_mode)
 
     st.markdown(
         f"""
@@ -57,12 +64,13 @@ def main() -> None:
         unsafe_allow_html=True,
     )
 
-    tab1, tab2, tab3, tab4 = st.tabs(
+    tab1, tab2, tab3, tab4, tab5 = st.tabs(
         [
             "Portfolio Overview",
             "Early Warnings",
             "Profit & Cutoff",
             "Customer Check",
+            "How It Works & Audit",
         ]
     )
 
@@ -74,6 +82,8 @@ def main() -> None:
         _tab_cutoff.render_tab_cutoff()
     with tab4:
         _tab_scorecard.render_tab_scorecard()
+    with tab5:
+        _tab_audit.render_tab_audit()
 
 
 if __name__ == "__main__":
