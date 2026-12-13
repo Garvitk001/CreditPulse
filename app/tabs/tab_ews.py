@@ -7,7 +7,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from app.data_loader import load_scored_portfolio, load_table
-from app.styles import plotly_banking_layout, render_kpi_strip
+from app.styles import NAVY, PLOTLY_CONFIG, card_header, plotly_banking_layout, render_kpi_strip
 
 
 def _build_trigger_label(df: pd.DataFrame) -> pd.Series:
@@ -41,59 +41,85 @@ def render_tab_ews() -> None:
                 "Flagged Loans",
                 f"{len(flagged_all):,}",
                 f"{100.0 * len(flagged_all) / len(scored):.1f}% of test loans",
+                "Alerted",
+                "amber",
             ),
             (
                 "Flagged Default Rate",
                 f"{float(any_row['flagged_bad_rate_pct']):.1f}%",
                 f"vs {float(any_row['eligible_baseline_bad_rate_pct']):.1f}% overall avg",
+                "High Risk",
+                "red",
             ),
             (
                 "Extra Risk (Lift)",
                 f"{float(any_row['risk_lift_vs_eligible']):.2f}x",
                 "More likely to default",
+                "Validated",
+                "green",
             ),
             (
                 "Strongest Alert (R2)",
                 f"{float(r2_row['flagged_bad_rate_pct']):.1f}%",
                 f"Late EMIs ({float(r2_row['risk_lift_vs_eligible']):.2f}x risk)",
+                "Top Signal",
+                "red",
             ),
             (
                 "2+ Alerts Together",
                 f"{int((scored['ews_flag_count'] >= 2).sum()):,}",
                 "Highest-priority review queue",
+                "Urgent",
+                "red",
             ),
         ]
     )
 
-    st.markdown('<div class="cp-section-title">Early-Warning Red-Flag Rules</div>', unsafe_allow_html=True)
-    scope_choice = st.selectbox(
-        "Dataset Scope",
-        ["Test Cohort (46,127 loans — matches queue below)", "All Applications (307,511 loans)"],
-    )
-    ews_summary = ews_test if scope_choice.startswith("Test") else ews_full
+    with st.container(border=True):
+        h_left, h_right = st.columns([1.4, 1.0])
+        with h_left:
+            card_header("Early-Warning Red-Flag Rules", "Deterministic risk triggers evaluated across eligible populations")
+        with h_right:
+            scope_choice = st.selectbox(
+                "Dataset Scope",
+                ["Test Cohort (46,127 loans — matches queue below)", "All Applications (307,511 loans)"],
+                label_visibility="collapsed",
+            )
+        ews_summary = ews_test if scope_choice.startswith("Test") else ews_full
 
-    rule_names = {
-        "R1_BUREAU_OVERDUE_STACK": "R1: External Overdue / Loan Stacking",
-        "R2_INST_SLIPPAGE": "R2: Late or Underpaid EMIs",
-        "R3_CARD_UTIL_SPIKE": "R3: Sudden Card Usage Spike (>85%)",
-        "R4_CARD_ATM_DRAW": "R4: High Card ATM Cash Draws (>30%)",
-        "ANY_EWS_RULE": "Any Red Flag Triggered",
-    }
-    disp_ews = ews_summary.copy()
-    disp_ews["rule_code"] = disp_ews["rule_code"].map(lambda c: rule_names.get(c, c))
-    disp_ews = disp_ews[
-        ["rule_code", "eligible_coverage_pct", "flagged_count", "eligible_baseline_bad_rate_pct", "flagged_bad_rate_pct", "risk_lift_vs_eligible"]
-    ].rename(
-        columns={
-            "rule_code": "Warning Rule",
-            "eligible_coverage_pct": "Data Coverage %",
-            "flagged_count": "Flagged Loans",
-            "eligible_baseline_bad_rate_pct": "Normal Bad %",
-            "flagged_bad_rate_pct": "Flagged Bad %",
-            "risk_lift_vs_eligible": "Risk Lift",
+        rule_names = {
+            "R1_BUREAU_OVERDUE_STACK": "R1: External Overdue / Loan Stacking",
+            "R2_INST_SLIPPAGE": "R2: Late or Underpaid EMIs",
+            "R3_CARD_UTIL_SPIKE": "R3: Sudden Card Usage Spike (>85%)",
+            "R4_CARD_ATM_DRAW": "R4: High Card ATM Cash Draws (>30%)",
+            "ANY_EWS_RULE": "Any Red Flag Triggered",
         }
-    )
-    st.dataframe(disp_ews, width="stretch", hide_index=True)
+        disp_ews = ews_summary.copy()
+        disp_ews["rule_code"] = disp_ews["rule_code"].map(lambda c: rule_names.get(c, c))
+        disp_ews = disp_ews[
+            ["rule_code", "eligible_coverage_pct", "flagged_count", "eligible_baseline_bad_rate_pct", "flagged_bad_rate_pct", "risk_lift_vs_eligible"]
+        ].rename(
+            columns={
+                "rule_code": "Warning Rule",
+                "eligible_coverage_pct": "Coverage",
+                "flagged_count": "Flagged",
+                "eligible_baseline_bad_rate_pct": "Normal Bad",
+                "flagged_bad_rate_pct": "Flagged Bad",
+                "risk_lift_vs_eligible": "Risk Lift",
+            }
+        )
+        st.dataframe(
+            disp_ews,
+            width="stretch",
+            hide_index=True,
+            column_config={
+                "Coverage": st.column_config.NumberColumn(format="%.1f%%"),
+                "Flagged": st.column_config.NumberColumn(format="%d"),
+                "Normal Bad": st.column_config.NumberColumn(format="%.2f%%"),
+                "Flagged Bad": st.column_config.NumberColumn(format="%.2f%%"),
+                "Risk Lift": st.column_config.ProgressColumn(min_value=0.0, max_value=3.0, format="%.2fx"),
+            },
+        )
 
     f1, f2, f3, f4 = st.columns([1.3, 1.1, 1.0, 0.9])
     with f1:
@@ -141,68 +167,78 @@ def render_tab_ews() -> None:
     left_q, right_roll = st.columns([1.3, 1.0], gap="medium")
 
     with left_q:
-        st.markdown(f'<div class="cp-section-title">Flagged Accounts Queue ({len(queue_df):,} Accounts)</div>', unsafe_allow_html=True)
-        if queue_df.empty:
-            st.info("No accounts match these filters. Try lowering Min Risk Score.")
-        else:
-            ledger = queue_df.head(max_rows)[
-                ["SK_ID_CURR", "pd_calibrated", "risk_grade", "triggers", "AMT_CREDIT", "top_reason_1"]
-            ].copy()
-            ledger["pd_calibrated"] = (ledger["pd_calibrated"] * 100.0).round(1)
-            ledger["risk_grade"] = ledger["risk_grade"].astype(str).str[0]
-            ledger["top_reason_1"] = ledger["top_reason_1"].astype(str).str.replace(r"\s*\([+-]?[\d.]+\)$", "", regex=True)
-            ledger = ledger.rename(
-                columns={
-                    "SK_ID_CURR": "Customer ID",
-                    "pd_calibrated": "Risk %",
-                    "risk_grade": "Grade",
-                    "triggers": "Alerts",
-                    "AMT_CREDIT": "Loan Amount",
-                    "top_reason_1": "Main Risk Reason",
-                }
-            )
-            st.dataframe(ledger, width="stretch", hide_index=True, height=325)
+        with st.container(border=True):
+            card_header(f"Flagged Accounts Queue ({len(queue_df):,})", "Sorted by concurrent alerts and predicted default risk")
+            if queue_df.empty:
+                st.info("No accounts match these filters. Try lowering Min Risk Score.")
+            else:
+                ledger = queue_df.head(max_rows)[
+                    ["SK_ID_CURR", "pd_calibrated", "risk_grade", "triggers", "AMT_CREDIT", "top_reason_1"]
+                ].copy()
+                ledger["pd_calibrated"] = (ledger["pd_calibrated"] * 100.0).round(1)
+                ledger["risk_grade"] = ledger["risk_grade"].astype(str).str[0]
+                ledger["top_reason_1"] = ledger["top_reason_1"].astype(str).str.replace(r"\s*\([+-]?[\d.]+\)$", "", regex=True)
+                ledger = ledger.rename(
+                    columns={
+                        "SK_ID_CURR": "Customer ID",
+                        "pd_calibrated": "Risk %",
+                        "risk_grade": "Grade",
+                        "triggers": "Alerts",
+                        "AMT_CREDIT": "Loan Amount",
+                        "top_reason_1": "Main Risk Reason",
+                    }
+                )
+                st.dataframe(
+                    ledger,
+                    width="stretch",
+                    hide_index=True,
+                    height=310,
+                    column_config={
+                        "Risk %": st.column_config.ProgressColumn(min_value=0, max_value=100, format="%.1f%%"),
+                        "Loan Amount": st.column_config.NumberColumn(format="%d"),
+                    },
+                )
 
-            csv_bytes = queue_df[
-                ["SK_ID_CURR", "pd_calibrated", "risk_grade", "triggers", "AMT_CREDIT", "bureau_total_overdue", "cc_util_last_3m_max", "inst_max_dpd_6m", "top_reason_1"]
-            ].to_csv(index=False).encode("utf-8")
-            st.download_button(
-                label=f"Download Flagged Queue CSV ({len(queue_df):,} rows)",
-                data=csv_bytes,
-                file_name="creditpulse_flagged_queue.csv",
-                mime="text/csv",
-            )
+                csv_bytes = queue_df[
+                    ["SK_ID_CURR", "pd_calibrated", "risk_grade", "triggers", "AMT_CREDIT", "bureau_total_overdue", "cc_util_last_3m_max", "inst_max_dpd_6m", "top_reason_1"]
+                ].to_csv(index=False).encode("utf-8")
+                st.download_button(
+                    label=f"Download Flagged Queue CSV ({len(queue_df):,} rows)",
+                    data=csv_bytes,
+                    file_name="creditpulse_flagged_queue.csv",
+                    mime="text/csv",
+                )
 
     with right_roll:
-        st.markdown('<div class="cp-section-title">How Late Payers Slip Month-to-Month</div>', unsafe_allow_html=True)
-        st.caption("At 31-60 days late, only 24.4% recover and 52.5% fall into 60+ days overdue.")
-        bucket_order = ["0_Current (0 DPD)", "1_1-30 DPD", "2_31-60 DPD", "3_60+ DPD"]
-        clean_labels = ["On Time", "1-30d Late", "31-60d Late", "60+d Late"]
-        piv_pct = roll_rates.pivot(index="from_bucket", columns="to_bucket", values="transition_pct").reindex(
-            index=bucket_order, columns=bucket_order
-        ).fillna(0.0)
-        piv_cnt = roll_rates.pivot(index="from_bucket", columns="to_bucket", values="transition_count").reindex(
-            index=bucket_order, columns=bucket_order
-        ).fillna(0)
+        with st.container(border=True):
+            card_header("How Late Payers Slip Month-to-Month", "At 31-60 days late, only 24.4% recover and 52.5% hit 60+ overdue")
+            bucket_order = ["0_Current (0 DPD)", "1_1-30 DPD", "2_31-60 DPD", "3_60+ DPD"]
+            clean_labels = ["On Time", "1-30d Late", "31-60d Late", "60+d Late"]
+            piv_pct = roll_rates.pivot(index="from_bucket", columns="to_bucket", values="transition_pct").reindex(
+                index=bucket_order, columns=bucket_order
+            ).fillna(0.0)
+            piv_cnt = roll_rates.pivot(index="from_bucket", columns="to_bucket", values="transition_count").reindex(
+                index=bucket_order, columns=bucket_order
+            ).fillna(0)
 
-        txt = [[f"{piv_pct.iloc[r, c]:.1f}%<br>({int(piv_cnt.iloc[r, c]):,})" for c in range(4)] for r in range(4)]
+            txt = [[f"{piv_pct.iloc[r, c]:.1f}%<br>({int(piv_cnt.iloc[r, c]):,})" for c in range(4)] for r in range(4)]
 
-        fig_rr = go.Figure(
-            data=go.Heatmap(
-                z=piv_pct.to_numpy(),
-                x=clean_labels,
-                y=clean_labels,
-                text=txt,
-                texttemplate="%{text}",
-                textfont=dict(size=10),
-                colorscale=[[0.0, "#F8FAFC"], [0.45, "#CBD5E1"], [1.0, "#0F2942"]],
-                showscale=False,
+            fig_rr = go.Figure(
+                data=go.Heatmap(
+                    z=piv_pct.to_numpy(),
+                    x=clean_labels,
+                    y=clean_labels,
+                    text=txt,
+                    texttemplate="%{text}",
+                    textfont=dict(size=10),
+                    colorscale=[[0.0, "#F8FAFC"], [0.45, "#CBD5E1"], [1.0, NAVY]],
+                    showscale=False,
+                )
             )
-        )
-        plotly_banking_layout(fig_rr, height=340)
-        fig_rr.update_xaxes(title_text="Next Month Status")
-        fig_rr.update_yaxes(title_text="Current Month Status", autorange="reversed", showgrid=False)
-        st.plotly_chart(fig_rr, width="stretch")
+            plotly_banking_layout(fig_rr, height=345)
+            fig_rr.update_xaxes(title_text="Next Month Status")
+            fig_rr.update_yaxes(title_text="Current Month Status", autorange="reversed", showgrid=False)
+            st.plotly_chart(fig_rr, width="stretch", config=PLOTLY_CONFIG)
 
     with st.expander("Quick Guide: Simple Meaning of Terms", expanded=False):
         st.markdown(

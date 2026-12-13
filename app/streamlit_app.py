@@ -1,4 +1,4 @@
-"""CreditPulse — Loan Risk, Early-Warning & Profit Dashboard."""
+"""CreditPulse — Retail Loan Risk, Early-Warning & Profit Workbench."""
 
 from __future__ import annotations
 
@@ -22,24 +22,36 @@ import app.tabs.tab_scorecard as _tab_scorecard
 for _mod in (_styles, _data_loader, _tab_mis, _tab_ews, _tab_cutoff, _tab_scorecard):
     importlib.reload(_mod)
 
+LOGO_SVG = """
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path d="M3 13H7L10 5L14 19L17 11H21" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+"""
+
 
 def main() -> None:
     st.set_page_config(
-        page_title="CreditPulse | Loan Risk & Profit Dashboard",
+        page_title="CreditPulse | Loan Risk & Profit Workbench",
         layout="wide",
         initial_sidebar_state="collapsed",
     )
     _styles.apply_institutional_theme()
 
     st.markdown(
-        """
-        <div class="cp-header">
-            <div>
-                <span class="cp-brand">CreditPulse</span>
-                &nbsp;&nbsp;|&nbsp;&nbsp;
-                <span class="cp-subtitle">Loan Risk, Early-Warning &amp; Profit Dashboard</span>
+        f"""
+        <div class="cp-masthead">
+            <div class="cp-brand-wrap">
+                <div class="cp-logo-box">{LOGO_SVG}</div>
+                <div>
+                    <div class="cp-brand">CreditPulse</div>
+                    <div class="cp-subtitle">Retail Credit Risk, Early-Warning &amp; Profit Decision Engine</div>
+                </div>
             </div>
-            <div class="cp-meta">307,511 Total Applications &middot; 46,127 Unseen Test Loans</div>
+            <div class="cp-meta-pills">
+                <span class="cp-meta-pill">307,511 Total Applications</span>
+                <span class="cp-meta-pill">46,127 Unseen Test Loans</span>
+                <span class="cp-meta-pill">8.07% Base Default Rate</span>
+            </div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -47,10 +59,10 @@ def main() -> None:
 
     tab1, tab2, tab3, tab4 = st.tabs(
         [
-            "1. Portfolio Overview",
-            "2. Early Warnings",
-            "3. Profit & Cutoff",
-            "4. Customer Check",
+            "Portfolio Overview",
+            "Early Warnings",
+            "Profit & Cutoff",
+            "Customer Check",
         ]
     )
 
