@@ -36,13 +36,7 @@ def main() -> None:
         layout="wide",
         initial_sidebar_state="collapsed",
     )
-
-    # Top utility row for Night Mode switch
-    _, toggle_col = st.columns([6.0, 1.0])
-    with toggle_col:
-        dark_mode = st.toggle("Night Mode", value=False, key="cp_night_mode")
-
-    _styles.apply_institutional_theme(dark=dark_mode)
+    _styles.apply_institutional_theme()
 
     st.markdown(
         f"""

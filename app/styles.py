@@ -121,27 +121,40 @@ def apply_institutional_theme(dark: bool = False) -> None:
         #MainMenu {{ visibility: hidden; }}
         footer {{ visibility: hidden; }}
         header[data-testid="stHeader"] {{
-            background: transparent;
+            background: transparent !important;
+            height: 2.6rem;
+            pointer-events: none;
+        }}
+        header[data-testid="stHeader"] * {{
+            pointer-events: auto;
         }}
         .block-container {{
-            padding-top: 2.6rem;
-            padding-bottom: 2.5rem;
-            max-width: 1340px;
+            padding-top: 0.6rem !important;
+            padding-left: 1.5rem !important;
+            padding-right: 1.5rem !important;
+            padding-bottom: 2.2rem !important;
+            max-width: 100% !important;
         }}
 
-        /* Masthead */
+        /* Top Masthead aligned from top-left up to right before Streamlit Share bar */
         .cp-masthead {{
             background: {p['card']};
             border: 1px solid {p['border']};
             border-radius: 10px;
-            padding: 0.85rem 1.2rem;
-            margin-bottom: 0.9rem;
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+            padding: 0.65rem 1.05rem;
+            margin-top: 0px;
+            margin-bottom: 0.8rem;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
             display: flex;
             flex-wrap: wrap;
             justify-content: space-between;
             align-items: center;
-            gap: 0.75rem;
+            gap: 0.65rem;
+        }}
+        @media (min-width: 820px) {{
+            .cp-masthead {{
+                margin-right: 11.5rem;
+            }}
         }}
         .cp-brand-wrap {{
             display: flex;
