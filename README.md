@@ -1,8 +1,15 @@
 # CreditPulse — Retail Credit Risk, Early-Warning & Decision Engine
 
+**[Open Live Interactive App → creditpulseapp.streamlit.app](https://creditpulseapp.streamlit.app/)** · **[Full System Design & Math Spec](DESIGN.md)**
+
 **An end-to-end banking & FinTech analytics platform showing how lenders combine relational SQL warehousing, behavioral risk monitoring, calibrated machine learning, and financial profit math to make real loan approval decisions.**
 
 > **Why CreditPulse Stands Out:** Most student portfolios load a single Kaggle CSV, apply `SMOTE`, and report `95% accuracy`. Real banking teams cannot use raw accuracy or distorted probabilities—they need **leak-free multi-table SQL**, **calibrated default probabilities ($PD$)**, **Early-Warning signals**, **Expected Loss ($EL = PD \times LGD \times EAD$) cutoff math**, and **regulatory explainability (SHAP)**.
+
+### 30-Second Recruiter Tour ([Launch Live App](https://creditpulseapp.streamlit.app/))
+1. **Tab 1 (`Portfolio Overview`):** Check how calibrated predictions (`8.03%`) match actual defaults (`8.07%`), catching **`56.3%`** of all defaults in the riskiest 20% of loans.
+2. **Tab 3 (`Profit & Cutoff`):** Switch the *Policy Scenario Preset* to **Recession Stress** or **Loss-Making Rate** to see the optimal cutoff shift dynamically (and verify against the dotted green **Actual Backtest Profit** curve).
+3. **Tab 5 (`How It Works & Audit`):** See the plain-English 5-step loan check flow and how CreditPulse prevents SMOTE inflation, `fillna(0)` bias, and duplicate SQL counting.
 
 ---
 
@@ -42,15 +49,16 @@ data/processed/features_master.parquet (307,511 x 82 | 25.22 MB)
            ▼  Layer 2 & 3: Diagnostics, Challenger vs Champion Training, Platt Cal & SHAP
 data/artifacts/ (Pre-scored Holdout Cohort & Governance Tables | 4.74 MB total)
            │
-           ▼  Layer 4: 4-Tab Institutional Workbench (app/streamlit_app.py | <2s load)
-  [1. Portfolio Overview]  [2. Early Warnings]  [3. Profit & Cutoff]  [4. Customer Check]
+           ▼  Layer 4: 5-Tab Institutional Workbench (app/streamlit_app.py | <2s load)
+  [1. Portfolio Overview]  [2. Early Warnings]  [3. Profit & Cutoff]  [4. Customer Check]  [5. How It Works & Audit]
 ```
 
 ### What Each Dashboard Tab Does (Plain-English Walkthrough)
 1. **Portfolio Overview:** Shows overall portfolio health, Income × Debt-to-Income (DTI) default heatmap, Decile Calibration alignment (`D1` riskiest to `D10` safest), Card Usage vs. Thin-File risk separation, Champion vs. Challenger benchmarks, Fair-Lending checks, and PSI drift monitoring.
 2. **Early Warnings:** Evaluates 4 deterministic distress rules with exact coverage transparency, provides a filterable Risk Ops investigation queue with CSV export, and visualizes the `4×4` monthly DPD Roll-Rate migration matrix.
 3. **Profit & Cutoff:** Lets policy managers test macro scenarios (*Standard Policy*, *Recession Stress*, *Growth Mode*, *Loss-Making Spread*) or tune `Max PD Cutoff`, `Yield %`, `Funding Cost %`, `LGD %`, `Ops Cost`, and `Revolving CCF %` to pinpoint the **profit-maximizing cutoff**—verified against an **Actual Observed (`TARGET`) Backtest Profit curve**.
-4. **Customer Check:** Supports inspecting Prime, Thin-File, or Flagged holdout cohorts, searching any `SK_ID_CURR`, or running the **Live Scenario Stress-Tester**—showing calibrated PD, Grade (`A`–`E`), Top-3 human-readable SHAP risk drivers, and an **80/20 Cross-Sell Campaign Designer** with CSV export.
+4. **Customer Check:** Supports inspecting Prime, Thin-File, or Flagged holdout cohorts, searching any `SK_ID_CURR`, or running the **Test Custom Scenario** stress-tester—showing calibrated PD, Grade (`A`–`E`), Top-3 human-readable SHAP risk drivers, and an **80/20 Cross-Sell Campaign Designer** with CSV export.
+5. **How It Works & Audit:** Explains in plain English what happens when a borrower requests a loan, the 6 checks evaluated on every application, how CreditPulse prevents fake numbers/hallucinations, and the live raw dataset audit counts.
 
 ---
 
@@ -100,7 +108,7 @@ In `application_train`, **`71.74%` of applicants have zero rows in `credit_card_
 * **Leakage Prevention:** Stratified `70 / 15 / 15` split (`SK_ID_CURR`-sorted) executed *before* WoE binning, scaling, or Platt calibration; all headline metrics reported strictly on the untouched `46,127` Holdout Test split.
 * **Automated Unit & Integrity Tests ([tests/test_creditpulse.py](tests/test_creditpulse.py)):**
   * `python -m unittest discover -s tests -v` (`7/7` passing): Contract-aware EAD, Expected & Realized Profit math, negative-spread `0.0%` Reject-All cutoff, `NaN` isolation on EWS rules, deterministic 80/20 hash stability, Fair-Lending exclusion, `100%` human-readable SHAP label coverage, and live-vs-batch scoring parity.
-* **UI Runtime Verification:** Verified via Streamlit `AppTest` across all 4 tabs, stress presets, and Live Scenario Stress-Tester (`4.74 MB` artifact footprint, lightweight 5-package `requirements.txt` for Streamlit Cloud).
+* **UI Runtime Verification:** Verified via Streamlit `AppTest` across all 5 tabs, stress presets, and custom scenario mode (`4.74 MB` artifact footprint, lightweight 5-package `requirements.txt` deployed live at [creditpulseapp.streamlit.app](https://creditpulseapp.streamlit.app/)).
 * **Honest Limitations (Production Roadmap):**
   1. *Out-of-Time (OOT) Validation:* Kaggle dates are anonymized as relative days, so `PSI = 0.00009` reflects random stratified parity; production rollout requires chronological OOT backtesting and monthly PSI drift alerts (`> 0.10` / `> 0.25`).
   2. *Reject Inference:* `TARGET` exists only for originated loans, not declined applicants (standard underwriting selection bias).
@@ -113,10 +121,10 @@ In `application_train`, **`71.74%` of applicants have zero rows in `credit_card_
 ```text
 CreditPulse/
 ├── app/
-│   ├── streamlit_app.py              # 4-Tab Institutional Workbench
+│   ├── streamlit_app.py              # 5-Tab Institutional Workbench
 │   ├── data_loader.py                # mtime-aware cached Parquet/JSON loader
-│   ├── styles.py                     # Minimal flat banking CSS & Plotly helpers
-│   └── tabs/                         # tab_mis.py, tab_ews.py, tab_cutoff.py, tab_scorecard.py
+│   ├── styles.py                     # Institutional IBM Plex CSS & Plotly helpers
+│   └── tabs/                         # tab_mis, tab_ews, tab_cutoff, tab_scorecard, tab_audit
 ├── sql/                              # DuckDB SQL scripts (01_ingest_and_audit .. 05_build_feature_store)
 ├── src/
 │   ├── ingest/download_and_profile.py
@@ -148,7 +156,7 @@ python src/models/train_and_calibrate.py
 python -m unittest discover -s tests -v
 ```
 
-### Deploy Free on Streamlit Community Cloud
-Push to GitHub and deploy **`app/streamlit_app.py`** on [share.streamlit.io](https://share.streamlit.io)—it automatically installs the 5 lightweight packages in `requirements.txt` and serves the `4.74 MB` artifacts in `data/artifacts/`.
+### Live Deployment (Streamlit Community Cloud)
+Live at **[https://creditpulseapp.streamlit.app/](https://creditpulseapp.streamlit.app/)** — configured with `app/streamlit_app.py`, installing the 5 lightweight runtime packages from `requirements.txt` and serving the `4.74 MB` pre-scored artifacts in `data/artifacts/`.
 
 See [DESIGN.md](DESIGN.md) for the complete mathematical reference, feature-by-feature catalog, and banking interview defense playbook.
