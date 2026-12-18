@@ -1,0 +1,141 @@
+@import "tailwindcss";
+
+:root {
+  --cp-canvas: #f4f6f9;
+  --cp-card: #ffffff;
+  --cp-sub-card: #f8fafc;
+  --cp-border: #e2e8f0;
+  --cp-grid: #f1f5f9;
+  --cp-text: #0f172a;
+  --cp-slate: #334155;
+  --cp-muted: #64748b;
+  --cp-primary: #0b1f3a;
+  --cp-primary-hover: #16335c;
+  --cp-secondary: #334155;
+  --cp-green: #15803d;
+  --cp-green-bg: rgba(21, 128, 61, 0.12);
+  --cp-green-border: rgba(21, 128, 61, 0.35);
+  --cp-amber: #b45309;
+  --cp-amber-bg: rgba(180, 83, 9, 0.13);
+  --cp-amber-border: rgba(180, 83, 9, 0.35);
+  --cp-crimson: #b91c1c;
+  --cp-crimson-bg: rgba(185, 28, 28, 0.13);
+  --cp-crimson-border: rgba(185, 28, 28, 0.35);
+  --cp-tab-rail: #e9eef5;
+  --cp-logo-bg: #0b1f3a;
+  --cp-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+
+.dark {
+  --cp-canvas: #0b1120;
+  --cp-card: #111827;
+  --cp-sub-card: #182234;
+  --cp-border: #263348;
+  --cp-grid: #1e293b;
+  --cp-text: #f1f5f9;
+  --cp-slate: #cbd5e1;
+  --cp-muted: #94a3b8;
+  --cp-primary: #60a5fa;
+  --cp-primary-hover: #3b82f6;
+  --cp-secondary: #94a3b8;
+  --cp-green: #4ade80;
+  --cp-green-bg: rgba(74, 222, 128, 0.14);
+  --cp-green-border: rgba(74, 222, 128, 0.35);
+  --cp-amber: #fbbf24;
+  --cp-amber-bg: rgba(251, 191, 36, 0.14);
+  --cp-amber-border: rgba(251, 191, 36, 0.35);
+  --cp-crimson: #f87171;
+  --cp-crimson-bg: rgba(248, 113, 113, 0.14);
+  --cp-crimson-border: rgba(248, 113, 113, 0.35);
+  --cp-tab-rail: #162032;
+  --cp-logo-bg: #1e3a5f;
+  --cp-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--cp-canvas);
+  color: var(--cp-text);
+  font-family: var(--font-ibm-plex-sans), "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-mono-num {
+  font-family: var(--font-ibm-plex-mono), "Consolas", monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom sleek range slider */
+input[type="range"].cp-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--cp-border);
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"].cp-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--cp-primary);
+  border: 2px solid var(--cp-card);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+  transition: transform 0.1s ease;
+}
+
+input[type="range"].cp-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+input[type="range"].cp-slider:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Thin subtle scrollbars for tables */
+.cp-scroll::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+.cp-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.cp-scroll::-webkit-scrollbar-thumb {
+  background: var(--cp-border);
+  border-radius: 999px;
+}
+.cp-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--cp-muted);
+}
+
+/* Smooth fade-in on tab switch */
+@keyframes cpFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.cp-fade-in {
+  animation: cpFadeIn 180ms ease-out;
+}
