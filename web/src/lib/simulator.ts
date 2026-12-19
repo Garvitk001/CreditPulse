@@ -34,7 +34,7 @@ export interface CutoffSimulationResult {
   meanEad: number;
 }
 
-/** Analytical break-even PD matching src/economics/simulator.py */
+/** Analytical 1-period break-even PD where marginal expected profit equals zero. */
 export function computeBreakevenPd(
   yieldPct: number,
   cofPct: number,
@@ -59,9 +59,24 @@ export const DEFAULT_CUTOFFS: number[] = (() => {
   return arr;
 })();
 
+// Cache sorted PD index order per portfolio reference so slider drags stay O(N).
+const SORTED_ORDER_CACHE = new WeakMap<PortfolioData, Int32Array>();
+
+function getSortedOrder(portfolio: PortfolioData): Int32Array {
+  const cached = SORTED_ORDER_CACHE.get(portfolio);
+  if (cached) return cached;
+  const n = portfolio.n;
+  const pdArr = portfolio.cols.pd;
+  const order = new Int32Array(n);
+  for (let i = 0; i < n; i++) order[i] = i;
+  order.sort((a, b) => pdArr[a] - pdArr[b]);
+  SORTED_ORDER_CACHE.set(portfolio, order);
+  return order;
+}
+
 /**
- * Full TypeScript port of src/economics/simulator.py.
- * Runs in <4 ms on all 46,127 holdout loans in browser memory.
+ * 1-period unit-economics cutoff simulation over all holdout rows.
+ * Note: single-period proxy (currency-agnostic units; omits loan tenor/NPV/capital charge).
  */
 export function simulatePortfolioCutoffs(
   portfolio: PortfolioData,
@@ -88,19 +103,15 @@ export function simulatePortfolioCutoffs(
   const opsCost = params.opsCost;
   const flatPrincipal = params.eadMode === "flat_principal";
 
-  // Precompute per-row EAD and sort? Wait — 68 cutoffs over 46,127 rows is ~3.1M simple adds (~3 ms).
-  // Even faster: bucket by sorted PD prefix sums so every cutoff lookup is O(log N)!
-  const order = new Int32Array(n);
+  const order = getSortedOrder(portfolio);
   const eadArr = new Float64Array(n);
   let sumEad = 0;
   for (let i = 0; i < n; i++) {
-    order[i] = i;
     const isRev = (flagsArr[i] & FLAG_IS_REVOLVING) !== 0;
     const e = flatPrincipal || !isRev ? creditArr[i] : ccf * creditArr[i];
     eadArr[i] = e;
     sumEad += e;
   }
-  order.sort((a, b) => pdArr[a] - pdArr[b]);
 
   const sortedPd = new Float64Array(n);
   const prefEad = new Float64Array(n + 1);
@@ -126,7 +137,22 @@ export function simulatePortfolioCutoffs(
   }
 
   function evalCutoff(cutoff: number): CutoffMetrics {
-    // Upper bound: count of elements with sortedPd[k] <= cutoff
+    // Strict reject-all guard when cutoff <= 0 (even if a calibrated PD were exactly 0.0).
+    if (cutoff <= 0) {
+      return {
+        cutoff: 0,
+        cutoffPct: 0,
+        approvedCount: 0,
+        approvalRatePct: 0,
+        approvedBadRatePct: 0,
+        totalEad: 0,
+        expectedLoss: 0,
+        realizedLossProxy: 0,
+        netExpectedProfit: 0,
+        realizedNetProfit: 0,
+      };
+    }
+
     let lo = 0;
     let hi = n;
     while (lo < hi) {
@@ -190,7 +216,6 @@ export function simulatePortfolioCutoffs(
   const selectedCutoff = params.selectedCutoffPct / 100.0;
   const current = evalCutoff(selectedCutoff);
 
-  // Grade x Decision summary matching tab_cutoff.py
   const buckets = new Map<
     string,
     {
@@ -209,7 +234,8 @@ export function simulatePortfolioCutoffs(
     const gIdx = gradeArr[i];
     const riskGrade = gradesDict[gIdx] ?? "Unknown";
     const p = pdArr[i];
-    const decision: "APPROVE" | "DECLINE" = p <= selectedCutoff ? "APPROVE" : "DECLINE";
+    const decision: "APPROVE" | "DECLINE" =
+      selectedCutoff > 0 && p <= selectedCutoff ? "APPROVE" : "DECLINE";
     const key = `${gIdx}|${decision}`;
     let b = buckets.get(key);
     if (!b) {

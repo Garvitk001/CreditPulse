@@ -351,3 +351,19 @@ export function LoadingPortfolioBanner({ label }: { label: string }) {
     </div>
   );
 }
+
+export function PortfolioErrorCard({ error }: { error: string }) {
+  return (
+    <div
+      className="rounded-[10px] border px-4 py-6 text-center text-[13px]"
+      style={{
+        background: "var(--cp-crimson-bg)",
+        borderColor: "var(--cp-crimson-border)",
+        color: "var(--cp-crimson)",
+      }}
+    >
+      <div className="font-bold mb-1">Holdout portfolio failed to load</div>
+      <div className="opacity-90">{error}. Refresh the page or check network connectivity.</div>
+    </div>
+  );
+}

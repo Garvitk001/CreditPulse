@@ -15,26 +15,26 @@ import {
 import { downloadCsv, fmtInt, fmtPct, gradeTone } from "@/lib/format";
 import type { PortfolioData, SummaryData } from "@/lib/types";
 import {
-  Accordion,
   Badge,
   Card,
   CardHeader,
   getChartPalette,
   KpiStrip,
   LoadingPortfolioBanner,
+  PortfolioErrorCard,
   ProgressCell,
 } from "../ui";
 
 const RULE_NAMES: Record<string, string> = {
   R1_BUREAU_OVERDUE_STACK: "R1: External Overdue / Loan Stacking",
-  R2_INST_SLIPPAGE: "R2: Late or Underpaid EMIs",
-  R3_CARD_UTIL_SPIKE: "R3: Sudden Card Usage Spike (>85%)",
-  R4_CARD_ATM_DRAW: "R4: High Card ATM Cash Draws (>30%)",
-  ANY_EWS_RULE: "Any Red Flag Triggered",
+  R2_INST_SLIPPAGE: "R2: 30+ DPD or Repeated Late + Short EMIs",
+  R3_CARD_UTIL_SPIKE: "R3: Card Utilization >85% (+25% 60d Spike)",
+  R4_CARD_ATM_DRAW: "R4: ATM Cash Draws >30% of Limit",
+  ANY_EWS_RULE: "Any Rule Triggered",
 };
 
 const ROLL_BUCKETS = ["0_Current (0 DPD)", "1_1-30 DPD", "2_31-60 DPD", "3_60+ DPD"];
-const ROLL_LABELS = ["On Time", "1-30d Late", "31-60d Late", "60+d Late"];
+const ROLL_LABELS = ["Current", "1-30d", "31-60d", "60+d"];
 
 function lerpColor(hexA: string, hexB: string, t: number): string {
   const c = Math.max(0, Math.min(1, t));
@@ -53,11 +53,13 @@ export function TabEws({
   summary,
   portfolio,
   portfolioLoading,
+  portfolioError,
   dark,
 }: {
   summary: SummaryData;
   portfolio: PortfolioData | null;
   portfolioLoading: boolean;
+  portfolioError: string | null;
   dark: boolean;
 }) {
   const p = useMemo(() => getChartPalette(dark), [dark]);
@@ -99,7 +101,7 @@ export function TabEws({
     return matches;
   }, [portfolio, ruleFilter, segmentFilter, minPdPct]);
 
-  const rollGrid = useMemo(() => {
+  const { rollGrid, cure31To60Pct, roll60From31To60Pct } = useMemo(() => {
     const map = new Map<string, { pct: number; count: number }>();
     for (const r of summary.roll_rates) {
       map.set(`${r.from_bucket}|${r.to_bucket}`, {
@@ -107,13 +109,18 @@ export function TabEws({
         count: r.transition_count,
       });
     }
-    return ROLL_BUCKETS.map((fromB, rIdx) => ({
+    const grid = ROLL_BUCKETS.map((fromB, rIdx) => ({
       label: ROLL_LABELS[rIdx],
       cells: ROLL_BUCKETS.map((toB, cIdx) => ({
         toLabel: ROLL_LABELS[cIdx],
         cell: map.get(`${fromB}|${toB}`) ?? { pct: 0, count: 0 },
       })),
     }));
+    return {
+      rollGrid: grid,
+      cure31To60Pct: map.get("2_31-60 DPD|0_Current (0 DPD)")?.pct ?? 0,
+      roll60From31To60Pct: map.get("2_31-60 DPD|3_60+ DPD")?.pct ?? 0,
+    };
   }, [summary.roll_rates]);
 
   const handleExportCsv = () => {
@@ -150,50 +157,50 @@ export function TabEws({
       <KpiStrip
         items={[
           {
-            label: "Flagged Loans",
+            label: "Flagged Accounts",
             value: fmtInt(summary.meta.test_flagged_count),
-            sub: `${fmtPct((100 * summary.meta.test_flagged_count) / summary.meta.test_count, 1)} of test loans`,
+            sub: `${fmtPct((100 * summary.meta.test_flagged_count) / summary.meta.test_count, 1)} of holdout`,
             tag: "Alerted",
             tone: "amber",
           },
           {
             label: "Flagged Default Rate",
             value: fmtPct(anyRow.flagged_bad_rate_pct, 1),
-            sub: `vs ${fmtPct(anyRow.eligible_baseline_bad_rate_pct, 1)} overall avg`,
+            sub: `vs ${fmtPct(anyRow.eligible_baseline_bad_rate_pct, 1)} baseline`,
             tag: "High Risk",
             tone: "red",
           },
           {
-            label: "Extra Risk (Lift)",
+            label: "Risk Lift (Any Rule)",
             value: `${anyRow.risk_lift_vs_eligible.toFixed(2)}x`,
-            sub: "More likely to default",
-            tag: "Validated",
+            sub: "vs eligible population",
+            tag: "Holdout",
             tone: "green",
           },
           {
-            label: "Strongest Alert (R2)",
+            label: "Strongest Rule (R2)",
             value: fmtPct(r2Row.flagged_bad_rate_pct, 1),
-            sub: `Late EMIs (${r2Row.risk_lift_vs_eligible.toFixed(2)}x risk)`,
-            tag: "Top Signal",
+            sub: `${r2Row.risk_lift_vs_eligible.toFixed(2)}x lift on eligible base`,
+            tag: "EMI Slippage",
             tone: "red",
           },
           {
-            label: "2+ Alerts Together",
+            label: "2+ Concurrent Rules",
             value: fmtInt(summary.meta.test_multi_flagged_count),
-            sub: "Highest-priority review queue",
+            sub: "Top priority review queue",
             tag: "Urgent",
             tone: "red",
           },
         ]}
       />
 
-      {/* Rules table */}
       <Card className="mb-4">
         <CardHeader
-          title="Early-Warning Red-Flag Rules"
-          subtitle="Deterministic risk triggers evaluated across eligible populations"
+          title="Deterministic Early-Warning Rules"
+          subtitle="Evaluated strictly against each rule's eligible population (missing bureau/card history excluded from denominator)"
           right={
             <select
+              aria-label="Dataset Scope"
               value={scope}
               onChange={(e) => setScope(e.target.value as "test" | "full")}
               className="rounded-md border px-2.5 py-1.5 text-[12px] font-medium outline-none cursor-pointer"
@@ -203,8 +210,12 @@ export function TabEws({
                 color: "var(--cp-text)",
               }}
             >
-              <option value="test">Test Cohort (46,127 loans — matches queue below)</option>
-              <option value="full">All Applications (307,511 loans)</option>
+              <option value="test">
+                Holdout Test ({fmtInt(summary.meta.test_count)} loans)
+              </option>
+              <option value="full">
+                All Applications ({fmtInt(summary.warehouse_audit.warehouse_integrity.master_rows)} loans)
+              </option>
             </select>
           }
         />
@@ -212,12 +223,12 @@ export function TabEws({
           <table className="w-full text-[12px]">
             <thead style={{ background: "var(--cp-sub-card)", color: "var(--cp-muted)" }}>
               <tr>
-                <th className="text-left font-semibold px-3 py-2">Warning Rule</th>
+                <th className="text-left font-semibold px-3 py-2">Rule</th>
                 <th className="text-right font-semibold px-2.5 py-2">Coverage</th>
                 <th className="text-right font-semibold px-2.5 py-2">Flagged</th>
-                <th className="text-right font-semibold px-2.5 py-2">Normal Bad</th>
+                <th className="text-right font-semibold px-2.5 py-2">Eligible Bad</th>
                 <th className="text-right font-semibold px-2.5 py-2">Flagged Bad</th>
-                <th className="text-left font-semibold px-3 py-2">Risk Lift</th>
+                <th className="text-left font-semibold px-3 py-2">Lift</th>
               </tr>
             </thead>
             <tbody>
@@ -257,14 +268,14 @@ export function TabEws({
         </div>
       </Card>
 
-      {/* Filter bar */}
       <Card className="mb-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
           <div>
-            <label className="block text-[11px] font-semibold mb-1" style={{ color: "var(--cp-muted)" }}>
-              Filter by Alert
+            <label htmlFor="ews-rule" className="block text-[11px] font-semibold mb-1" style={{ color: "var(--cp-muted)" }}>
+              Rule Filter
             </label>
             <select
+              id="ews-rule"
               value={ruleFilter}
               onChange={(e) => setRuleFilter(e.target.value)}
               className="w-full rounded-md border px-2.5 py-1.5 text-[12px] font-medium outline-none"
@@ -275,31 +286,33 @@ export function TabEws({
               <option value="R2">R2: Late / Short EMIs</option>
               <option value="R3">R3: Card Spike (&gt;85%)</option>
               <option value="R4">R4: ATM Cash Withdrawal</option>
-              <option value="MULTI">2+ Alerts Together</option>
+              <option value="MULTI">2+ Concurrent Rules</option>
             </select>
           </div>
           <div>
-            <label className="block text-[11px] font-semibold mb-1" style={{ color: "var(--cp-muted)" }}>
-              Customer Type
+            <label htmlFor="ews-seg" className="block text-[11px] font-semibold mb-1" style={{ color: "var(--cp-muted)" }}>
+              Population
             </label>
             <select
+              id="ews-seg"
               value={segmentFilter}
               onChange={(e) => setSegmentFilter(e.target.value)}
               className="w-full rounded-md border px-2.5 py-1.5 text-[12px] font-medium outline-none"
               style={{ background: "var(--cp-sub-card)", borderColor: "var(--cp-border)", color: "var(--cp-text)" }}
             >
               <option value="ALL">All Customers</option>
-              <option value="THIN">New to Credit (Thin-File)</option>
+              <option value="THIN">Thin-File</option>
               <option value="CARD">Cardholders</option>
-              <option value="THICK">Has Credit File</option>
+              <option value="THICK">Thick-File</option>
             </select>
           </div>
           <div>
-            <label className="flex justify-between text-[11px] font-semibold mb-2" style={{ color: "var(--cp-muted)" }}>
-              <span>Min Risk Score (%)</span>
+            <label htmlFor="ews-pd" className="flex justify-between text-[11px] font-semibold mb-2" style={{ color: "var(--cp-muted)" }}>
+              <span>Min PD (%)</span>
               <span className="font-mono-num" style={{ color: "var(--cp-text)" }}>{minPdPct}%</span>
             </label>
             <input
+              id="ews-pd"
               type="range"
               min={0}
               max={40}
@@ -310,10 +323,11 @@ export function TabEws({
             />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold mb-1" style={{ color: "var(--cp-muted)" }}>
-              Rows Shown
+            <label htmlFor="ews-rows" className="block text-[11px] font-semibold mb-1" style={{ color: "var(--cp-muted)" }}>
+              Display Limit
             </label>
             <select
+              id="ews-rows"
               value={maxRows}
               onChange={(e) => setMaxRows(Number(e.target.value))}
               className="w-full rounded-md border px-2.5 py-1.5 text-[12px] font-medium outline-none"
@@ -327,12 +341,11 @@ export function TabEws({
         </div>
       </Card>
 
-      {/* Queue + Roll-Rate Matrix */}
       <div className="grid grid-cols-1 xl:grid-cols-[1.35fr_1fr] gap-4">
         <Card>
           <CardHeader
-            title={`Flagged Accounts Queue (${portfolio ? fmtInt(filteredIndices.length) : "…"})`}
-            subtitle="Sorted by concurrent alerts and predicted default risk"
+            title={`Investigation Queue (${portfolio ? fmtInt(filteredIndices.length) : "..."})`}
+            subtitle="Sorted by concurrent rules triggered, then calibrated PD"
             right={
               portfolio && filteredIndices.length > 0 ? (
                 <button
@@ -347,26 +360,28 @@ export function TabEws({
               ) : undefined
             }
           />
-          {!portfolio || portfolioLoading ? (
-            <LoadingPortfolioBanner label="Loading 46,127 holdout loans for live alert queue…" />
+          {portfolioError ? (
+            <PortfolioErrorCard error={portfolioError} />
+          ) : !portfolio || portfolioLoading ? (
+            <LoadingPortfolioBanner label="Loading holdout queue..." />
           ) : filteredIndices.length === 0 ? (
             <div
               className="rounded-lg border px-4 py-8 text-center text-[13px]"
               style={{ background: "var(--cp-sub-card)", borderColor: "var(--cp-border)", color: "var(--cp-muted)" }}
             >
-              No accounts match these filters. Try lowering Min Risk Score.
+              No accounts match these filters. Lower Min PD to broaden results.
             </div>
           ) : (
             <div className="overflow-auto max-h-[340px] rounded-lg border cp-scroll" style={{ borderColor: "var(--cp-border)" }}>
               <table className="w-full text-[12px]">
                 <thead className="sticky top-0 z-10" style={{ background: "var(--cp-sub-card)", color: "var(--cp-muted)" }}>
                   <tr>
-                    <th className="text-left font-semibold px-3 py-2">Customer ID</th>
-                    <th className="text-left font-semibold px-2 py-2">Risk %</th>
+                    <th className="text-left font-semibold px-3 py-2">SK_ID_CURR</th>
+                    <th className="text-left font-semibold px-2 py-2">PD %</th>
                     <th className="text-center font-semibold px-2 py-2">Grade</th>
-                    <th className="text-left font-semibold px-2 py-2">Alerts</th>
-                    <th className="text-right font-semibold px-2 py-2">Loan Amount</th>
-                    <th className="text-left font-semibold px-3 py-2">Main Risk Reason</th>
+                    <th className="text-left font-semibold px-2 py-2">Rules</th>
+                    <th className="text-right font-semibold px-2 py-2">Credit (units)</th>
+                    <th className="text-left font-semibold px-3 py-2">Top SHAP Driver</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -407,14 +422,14 @@ export function TabEws({
 
         <Card>
           <CardHeader
-            title="How Late Payers Slip Month-to-Month"
-            subtitle="At 31-60 days late, only 24.4% recover and 52.5% hit 60+ overdue"
+            title="Monthly DPD Roll-Rate Matrix"
+            subtitle={`From 31-60d: ${fmtPct(cure31To60Pct, 1)} cure to current, ${fmtPct(roll60From31To60Pct, 1)} roll to 60+ DPD`}
           />
           <div className="overflow-x-auto">
             <table className="w-full border-separate border-spacing-1 text-center">
               <thead>
                 <tr>
-                  <th className="w-20" />
+                  <th className="w-16" />
                   {ROLL_LABELS.map((l) => (
                     <th key={l} className="text-[10.5px] font-semibold pb-1 whitespace-nowrap" style={{ color: "var(--cp-muted)" }}>
                       {l}
@@ -440,7 +455,7 @@ export function TabEws({
                           key={toLabel}
                           className="rounded-md py-3.5 px-1 transition-transform hover:scale-[1.03]"
                           style={{ background: bg, color: lightText ? "#FFFFFF" : p.text }}
-                          title={`${row.label} → ${toLabel}: ${cell.pct.toFixed(2)}% (${fmtInt(cell.count)} transitions)`}
+                          title={`${row.label} -> ${toLabel}: ${cell.pct.toFixed(2)}% (${fmtInt(cell.count)})`}
                         >
                           <div className="font-mono-num text-[12px] font-bold leading-tight">
                             {cell.pct.toFixed(1)}%
@@ -456,25 +471,11 @@ export function TabEws({
               </tbody>
             </table>
             <div className="text-center text-[11px] font-medium mt-2" style={{ color: "var(--cp-muted)" }}>
-              Next Month Status (rows = Current Month Status)
+              Next Month DPD (rows = Current Month DPD)
             </div>
           </div>
         </Card>
       </div>
-
-      <Accordion title="Quick Guide: Simple Meaning of Terms">
-        <ul className="list-disc pl-5 space-y-1">
-          <li>
-            <strong>Risk Lift:</strong> How many times more likely flagged customers are to default compared to normal.
-          </li>
-          <li>
-            <strong>Coverage %:</strong> Share of customers who actually have that data (e.g., only 28% hold credit cards).
-          </li>
-          <li>
-            <strong>DPD (Days Past Due):</strong> Number of days an EMI payment is overdue.
-          </li>
-        </ul>
-      </Accordion>
     </div>
   );
 }

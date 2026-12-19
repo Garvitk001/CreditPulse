@@ -16,8 +16,11 @@ const TABS: Array<{ key: TabKey; label: string; icon: React.ComponentType<{ size
   { key: "ews", label: "Early Warnings", icon: AlertTriangle },
   { key: "cutoff", label: "Profit & Cutoff", icon: Sliders },
   { key: "scorecard", label: "Customer Check", icon: UserCheck },
-  { key: "audit", label: "How It Works & Audit", icon: ShieldCheck },
+  { key: "audit", label: "Methodology & Audit", icon: ShieldCheck },
 ];
+
+const THEME_KEY = "cp_theme";
+const HAS_LIVE_API = Boolean((process.env.NEXT_PUBLIC_API_URL ?? "").trim());
 
 export function CreditPulseApp({ summary }: { summary: SummaryData }) {
   const [activeTab, setActiveTab] = useState<TabKey>("mis");
@@ -26,14 +29,35 @@ export function CreditPulseApp({ summary }: { summary: SummaryData }) {
   const [portfolioLoading, setPortfolioLoading] = useState<boolean>(false);
   const [portfolioError, setPortfolioError] = useState<string | null>(null);
 
-  // Sync dark mode class on <html>
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(THEME_KEY);
+      if (saved === "dark") setDark(true);
+      else if (saved === "light") setDark(false);
+      else if (window.matchMedia?.("(prefers-color-scheme: dark)").matches) setDark(true);
+    } catch {
+      // Ignore storage access errors in restricted browsing contexts.
+    }
+  }, []);
+
   useEffect(() => {
     const root = document.documentElement;
     if (dark) root.classList.add("dark");
     else root.classList.remove("dark");
   }, [dark]);
 
-  // Lazy-load 46,127 holdout cohort once (in background right after mount so Tabs 2/3/4 are instant!)
+  const toggleTheme = () => {
+    setDark((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(THEME_KEY, next ? "dark" : "light");
+      } catch {
+        // Ignore storage write errors.
+      }
+      return next;
+    });
+  };
+
   useEffect(() => {
     let cancelled = false;
     setPortfolioLoading(true);
@@ -61,7 +85,6 @@ export function CreditPulseApp({ summary }: { summary: SummaryData }) {
 
   return (
     <div className="max-w-[1440px] mx-auto px-3 sm:px-6 pt-4 pb-10">
-      {/* Masthead */}
       <header
         className="rounded-[12px] border px-4 py-3 mb-3.5 flex flex-wrap items-center justify-between gap-3"
         style={{
@@ -82,7 +105,7 @@ export function CreditPulseApp({ summary }: { summary: SummaryData }) {
               CreditPulse
             </div>
             <div className="text-[12px] font-medium mt-0.5" style={{ color: "var(--cp-muted)" }}>
-              Retail Credit Risk, Early-Warning &amp; Profit Decision Engine
+              Retail Credit Risk, Early-Warning &amp; Cutoff Decision Workbench
             </div>
           </div>
         </div>
@@ -92,23 +115,23 @@ export function CreditPulseApp({ summary }: { summary: SummaryData }) {
             className="rounded-md border px-2.5 py-1 text-[11.5px] font-semibold tabular-nums"
             style={{ background: "var(--cp-sub-card)", borderColor: "var(--cp-border)", color: "var(--cp-slate)" }}
           >
-            {summary.warehouse_audit.warehouse_integrity.master_rows.toLocaleString("en-US")} Total Applications
+            {summary.warehouse_audit.warehouse_integrity.master_rows.toLocaleString("en-US")} Applications
           </span>
           <span
             className="rounded-md border px-2.5 py-1 text-[11.5px] font-semibold tabular-nums"
             style={{ background: "var(--cp-sub-card)", borderColor: "var(--cp-border)", color: "var(--cp-slate)" }}
           >
-            {summary.meta.test_count.toLocaleString("en-US")} Unseen Test Loans
+            {summary.meta.test_count.toLocaleString("en-US")} Holdout Loans
           </span>
           <span
             className="rounded-md border px-2.5 py-1 text-[11.5px] font-semibold tabular-nums"
             style={{ background: "var(--cp-sub-card)", borderColor: "var(--cp-border)", color: "var(--cp-slate)" }}
           >
-            {summary.meta.test_bad_rate_pct.toFixed(2)}% Base Default Rate
+            {summary.meta.test_bad_rate_pct.toFixed(2)}% Base Default
           </span>
           <button
             type="button"
-            onClick={() => setDark((d) => !d)}
+            onClick={toggleTheme}
             aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
             className="rounded-md border px-2.5 py-1 text-[11.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors hover:opacity-85"
             style={{
@@ -118,12 +141,11 @@ export function CreditPulseApp({ summary }: { summary: SummaryData }) {
             }}
           >
             {dark ? <Sun size={13.5} /> : <Moon size={13.5} />}
-            <span className="hidden sm:inline">{dark ? "Light" : "Night"}</span>
+            <span className="hidden sm:inline">{dark ? "Light" : "Dark"}</span>
           </button>
         </div>
       </header>
 
-      {/* Segmented Navigation Tabs */}
       <nav
         aria-label="Workbench sections"
         className="flex items-center gap-1.5 p-1 rounded-[10px] mb-4 overflow-x-auto cp-scroll"
@@ -159,21 +181,38 @@ export function CreditPulseApp({ summary }: { summary: SummaryData }) {
             color: "var(--cp-crimson)",
           }}
         >
-          Could not load full holdout cohort ({portfolioError}). Summary tabs still work normally.
+          Could not load holdout portfolio ({portfolioError}). Summary metrics on Tab 1 and Tab 5 remain available.
         </div>
       )}
 
-      {/* Active Tab View */}
       <main>
         {activeTab === "mis" && <TabMis summary={summary} dark={dark} />}
         {activeTab === "ews" && (
-          <TabEws summary={summary} portfolio={portfolio} portfolioLoading={portfolioLoading && !portfolio} dark={dark} />
+          <TabEws
+            summary={summary}
+            portfolio={portfolio}
+            portfolioLoading={portfolioLoading && !portfolio}
+            portfolioError={portfolioError}
+            dark={dark}
+          />
         )}
         {activeTab === "cutoff" && (
-          <TabCutoff summary={summary} portfolio={portfolio} portfolioLoading={portfolioLoading && !portfolio} dark={dark} />
+          <TabCutoff
+            summary={summary}
+            portfolio={portfolio}
+            portfolioLoading={portfolioLoading && !portfolio}
+            portfolioError={portfolioError}
+            dark={dark}
+          />
         )}
         {activeTab === "scorecard" && (
-          <TabScorecard summary={summary} portfolio={portfolio} portfolioLoading={portfolioLoading && !portfolio} dark={dark} />
+          <TabScorecard
+            summary={summary}
+            portfolio={portfolio}
+            portfolioLoading={portfolioLoading && !portfolio}
+            portfolioError={portfolioError}
+            dark={dark}
+          />
         )}
         {activeTab === "audit" && <TabAudit summary={summary} />}
       </main>
@@ -182,9 +221,10 @@ export function CreditPulseApp({ summary }: { summary: SummaryData }) {
         className="mt-8 pt-4 border-t flex flex-wrap items-center justify-between gap-2 text-[11.5px]"
         style={{ borderColor: "var(--cp-border)", color: "var(--cp-muted)" }}
       >
-        <span>CreditPulse · Calibrated LightGBM + DuckDB SQL Warehouse · Static Edge Build on Vercel</span>
         <span>
-          Source:{" "}
+          CreditPulse | Next.js on Vercel{HAS_LIVE_API ? " + FastAPI LightGBM/SHAP on Render" : ""} | Public demo (no auth)
+        </span>
+        <span>
           <a
             href="https://github.com/Garvitk001/CreditPulse"
             target="_blank"
@@ -193,14 +233,14 @@ export function CreditPulseApp({ summary }: { summary: SummaryData }) {
           >
             GitHub
           </a>{" "}
-          · Also live on{" "}
+          |{" "}
           <a
             href="https://creditpulseapp.streamlit.app/"
             target="_blank"
             rel="noreferrer"
             className="underline hover:opacity-80"
           >
-            Streamlit Cloud
+            Streamlit version
           </a>
         </span>
       </footer>

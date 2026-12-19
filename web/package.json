@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "tsc --outDir .test-dist --module commonjs --moduleResolution node --target ES2022 --esModuleInterop --skipLibCheck --strict --noEmit false tests/core.test.ts && node --test .test-dist/tests/core.test.js",
     "export-data": "python scripts/export_data.py"
   },
   "dependencies": {
