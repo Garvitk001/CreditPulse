@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Download } from "lucide-react";
 import {
   Bar,
@@ -36,6 +36,24 @@ import {
 } from "../ui";
 
 type LookupMode = "prime" | "thin" | "flagged" | "search" | "custom";
+
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
+
+interface LiveScoreResponse {
+  pd_calibrated: number;
+  risk_grade: string;
+  top_reasons: [string, string, string];
+  top_shaps: [number, number, number];
+  ews_flags: {
+    r1: boolean;
+    r2: boolean;
+    r3: boolean;
+    r4: boolean;
+    any: boolean;
+    count: number;
+  };
+  source: string;
+}
 
 export function TabScorecard({
   summary,
@@ -81,6 +99,82 @@ export function TabScorecard({
   const [requireEtb, setRequireEtb] = useState<boolean>(true);
   const [excludeThin, setExcludeThin] = useState<boolean>(true);
 
+  const [liveScore, setLiveScore] = useState<LiveScoreResponse | null>(null);
+  const [liveScoring, setLiveScoring] = useState<boolean>(false);
+
+  // Call live LightGBM + SHAP FastAPI backend when NEXT_PUBLIC_API_URL is configured
+  useEffect(() => {
+    if (lookupMode !== "custom" || !API_BASE_URL) {
+      setLiveScore(null);
+      setLiveScoring(false);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      setLiveScoring(true);
+      fetch(`${API_BASE_URL}/score`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          NAME_CONTRACT_TYPE: csContract,
+          AMT_INCOME_TOTAL: csIncome,
+          AMT_CREDIT: csCredit,
+          AMT_ANNUITY: csAnnuity,
+          age_years: csAge,
+          employed_years_clean: csEmpYears > 0 ? csEmpYears : null,
+          has_bureau_record: csHasBureau ? 1 : 0,
+          ext_source_2: csHasBureau ? csExt2 : null,
+          bureau_total_overdue: csHasBureau ? csBurOverdue : null,
+          bureau_recent_loans_6m: csHasBureau ? csBurRecent6m : null,
+          bureau_active_debt_ratio: csHasBureau ? csBurActiveRatio / 100 : null,
+          has_installment_history: csHasInst ? 1 : 0,
+          inst_max_dpd_6m: csHasInst ? csInstDpd6m : null,
+          has_card_history: csHasCard ? 1 : 0,
+          cc_util_last_3m_max: csHasCard ? csCcUtil / 100 : null,
+          cc_util_spike_60d: csHasCard ? csCcSpike / 100 : null,
+          cc_atm_draw_ratio_3m: csHasCard ? csCcAtm / 100 : null,
+        }),
+      })
+        .then((res) => (res.ok ? (res.json() as Promise<LiveScoreResponse>) : null))
+        .then((data) => {
+          if (!controller.signal.aborted) {
+            setLiveScore(data);
+            setLiveScoring(false);
+          }
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) {
+            setLiveScore(null);
+            setLiveScoring(false);
+          }
+        });
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [
+    lookupMode,
+    csContract,
+    csIncome,
+    csCredit,
+    csAnnuity,
+    csAge,
+    csEmpYears,
+    csHasBureau,
+    csExt2,
+    csBurOverdue,
+    csBurRecent6m,
+    csBurActiveRatio,
+    csHasInst,
+    csInstDpd6m,
+    csHasCard,
+    csCcUtil,
+    csCcSpike,
+    csCcAtm,
+  ]);
+
   const idIndexMap = useMemo(() => (portfolio ? buildIdIndexMap(portfolio) : null), [portfolio]);
 
   const handleModeChange = (next: LookupMode) => {
@@ -100,6 +194,43 @@ export function TabScorecard({
     if (!portfolio || !idIndexMap) return { customer: null, scoreSource: "", notFoundNotice: null };
 
     if (lookupMode === "custom") {
+      if (liveScore) {
+        const rec: CustomerRecord = {
+          index: -1,
+          id: 999999,
+          target: -1,
+          contractType: csContract,
+          incomeType: "Working",
+          riskGrade: liveScore.risk_grade,
+          income: csIncome,
+          credit: csCredit,
+          dti: csAnnuity / Math.max(csIncome, 1),
+          ext2: csHasBureau ? csExt2 : null,
+          overdue: csHasBureau ? csBurOverdue : null,
+          ccUtil: csHasCard ? csCcUtil / 100 : null,
+          dpd6m: csHasInst ? csInstDpd6m : null,
+          pd: liveScore.pd_calibrated,
+          pdLr: null,
+          hasBureau: csHasBureau,
+          hasCard: csHasCard,
+          hasInst: csHasInst,
+          isThinFile: !csHasBureau,
+          r1: liveScore.ews_flags.r1,
+          r2: liveScore.ews_flags.r2,
+          r3: liveScore.ews_flags.r3,
+          r4: liveScore.ews_flags.r4,
+          ewsAny: liveScore.ews_flags.any,
+          ewsCount: liveScore.ews_flags.count,
+          reasons: liveScore.top_reasons,
+          shaps: liveScore.top_shaps,
+        };
+        return {
+          customer: rec,
+          scoreSource: liveScoring ? "Scoring live…" : liveScore.source,
+          notFoundNotice: null,
+        };
+      }
+
       const r1 = csHasBureau && (csBurOverdue > 0 || (csBurRecent6m >= 3 && csBurActiveRatio / 100 > 0.7));
       const r2 = csHasInst && csInstDpd6m > 30;
       const r3 = csHasCard && csCcUtil / 100 > 0.85 && csCcSpike / 100 > 0.25;
@@ -183,6 +314,9 @@ export function TabScorecard({
     csIncome,
     csExt2,
     csCredit,
+    csContract,
+    liveScore,
+    liveScoring,
   ]);
 
   // Eligible cross-sell pool (80/20 deterministic hash across all 46,127 holdout loans)
@@ -322,13 +456,21 @@ export function TabScorecard({
               <option value="thin">New-to-Credit Customers (Thin-File)</option>
               <option value="flagged">High-Risk Flagged Customers</option>
               <option value="search">Search Any Customer ID</option>
-              <option value="custom">Test Custom Scenario (Closest Real Match)</option>
+              <option value="custom">
+                {API_BASE_URL ? "Test Custom Scenario (Live LightGBM + SHAP)" : "Test Custom Scenario (Closest Real Match)"}
+              </option>
             </select>
           </div>
           <div>
             {lookupMode === "custom" ? (
               <div className="text-[12px] py-2" style={{ color: "var(--cp-muted)" }}>
-                Adjust inputs below — matches closest real applicant across 46,127 holdout loans.
+                {API_BASE_URL
+                  ? liveScoring
+                    ? "Calling live LightGBM + SHAP API…"
+                    : liveScore
+                      ? "Powered by live LightGBM + SHAP backend API."
+                      : "Adjust inputs below (live API unavailable — showing closest real holdout match)."
+                  : "Adjust inputs below — matches closest real applicant across 46,127 holdout loans."}
               </div>
             ) : lookupMode === "search" ? (
               <div>
